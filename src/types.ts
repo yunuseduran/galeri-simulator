@@ -29,7 +29,7 @@ export const PART_KEYS: PartKey[] = [
   "klima",
 ];
 
-export type Segment = "ekonomi" | "orta" | "ust" | "suv" | "ticari" | "klasik";
+export type Segment = "ekonomi" | "orta" | "ust" | "suv" | "ticari" | "klasik" | "luks";
 
 export const SEGMENT_LABELS: Record<Segment, string> = {
   ekonomi: "Ekonomi",
@@ -38,6 +38,7 @@ export const SEGMENT_LABELS: Record<Segment, string> = {
   suv: "SUV",
   ticari: "Ticari",
   klasik: "Klasik",
+  luks: "Lüks",
 };
 
 /** Kasa (nesil) kodu: model yılı aralığına göre aracın hangi kasa olduğunu belirler (ör. BMW G20) */

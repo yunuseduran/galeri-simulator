@@ -79,7 +79,8 @@ export function sellerRespond(
 
   // Karşı teklif: son fiyatı ile teklifin arasında bir yerde, minPrice altına inmez
   const target = Math.max(min, offer + (s.lastCounter - offer) * rand(0.35, 0.6));
-  const counter = roundMoney(Math.min(s.lastCounter - 1000, target), 1000);
+  // Karşı teklif satıcının taban fiyatının altına asla inmez
+  const counter = Math.max(min, roundMoney(Math.min(s.lastCounter - 1000, target), 1000));
   s.lastCounter = counter;
   const messages = [
     "O fiyata olmaz ama şöyle yapalım:",

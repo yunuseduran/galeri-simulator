@@ -17,7 +17,7 @@ import { COSMETIC_LABELS, LEGAL_LABELS, PART_LABELS, STAFF_DEFS, isAvailable } f
 // Kaza hasarının yansıyabileceği parçalar (kendin sürerek getirme modu)
 const PART_KEYS_FOR_DAMAGE: PartKey[] = ["fren", "suspansiyon", "lastik", "motor"];
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
-import { generateListing, randomPersonName } from "./carFactory";
+import { generateListing, LUXURY_UNLOCK_MONEY, randomPersonName } from "./carFactory";
 import { dailyCustomers } from "./customers";
 import { applyDailyEvents, weeklyExpense } from "./events";
 import { canTakeLoan, makeLoan, type LoanOffer } from "./bank";
@@ -141,7 +141,15 @@ function stockListings(s: GameState, extra: number): void {
   }
   const room = Math.max(0, Math.min(extra, LISTING_CAP - s.listings.length));
   for (let i = 0; i < room; i++) s.listings.push(generateListing(s.day));
+
+  // Kasası 10 milyon ₺'yi aşan oyuncular için her zaman en az LUXURY_MIN_LISTINGS lüks ilan bulunur
+  if (s.money >= LUXURY_UNLOCK_MONEY) {
+    let lux = s.listings.filter((l) => l.car.segment === "luks").length;
+    for (; lux < LUXURY_MIN_LISTINGS; lux++) s.listings.push(generateListing(s.day, undefined, true));
+  }
 }
+
+export const LUXURY_MIN_LISTINGS = 12;
 
 /** Taksitli satış: vade sayısına göre vade farkı */
 export const SENET_MARKUP: Record<4 | 8 | 12, number> = { 4: 0.05, 8: 0.11, 12: 0.18 };

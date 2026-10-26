@@ -11,8 +11,16 @@ export function randomPersonName(): string {
   return `${pick(FIRST_NAMES)} ${pick(LAST_NAMES)}`;
 }
 
-export function generateCar(): Car {
-  const def = pickWeighted(MODELS, (m) => m.weight);
+/** Lüks araçların fiyat tabanı: ilan ve pazarlık tabanı her zaman bunun üstündedir */
+export const LUXURY_FLOOR = 10_000_000;
+/** Kasası bu tutarı aşan oyunculara lüks ilanlar çıkar */
+export const LUXURY_UNLOCK_MONEY = 10_000_000;
+
+const NORMAL_MODELS = MODELS.filter((m) => m.segment !== "luks");
+const LUXURY_MODELS = MODELS.filter((m) => m.segment === "luks");
+
+export function generateCar(luxury = false): Car {
+  const def = pickWeighted(luxury ? LUXURY_MODELS : NORMAL_MODELS, (m) => m.weight);
   const year = randInt(def.minYear, Math.min(def.maxYear, 2026));
   const exp = expectedKm(year);
   const km = Math.max(1000, Math.min(465000, Math.round(exp * rand(0.5, 1.7))));
@@ -70,11 +78,19 @@ export function generateCar(): Car {
     (f, i, arr) => arr.findIndex((g) => g.label === f.label) === i
   );
 
+  // Lüks araç: yıpranma/km ne olursa olsun değeri 10 mn ₺ tabanının rahatça üstünde kalsın
+  // (acil satıcı indirimi ve pazarlıktan sonra bile fiyat 10 mn ₺ altına düşmesin)
+  if (luxury) {
+    for (let i = 0; i < 12 && carValue({ ...car, hiddenFaults: [] }) < LUXURY_FLOOR * 1.3; i++) {
+      car.basePrice = Math.round(car.basePrice * 1.12);
+    }
+  }
+
   return car;
 }
 
-export function generateListing(day: number, preferCity?: number): Listing {
-  const car = generateCar();
+export function generateListing(day: number, preferCity?: number, luxury = false): Listing {
+  const car = generateCar(luxury);
   const value = carValue(car);
   const sellerType = chance(0.7) ? "sahibinden" : "galeriden";
   const mood: SellerMood = chance(0.2) ? "acil" : chance(0.65) ? "normal" : "sabirli";
@@ -95,9 +111,14 @@ export function generateListing(day: number, preferCity?: number): Listing {
     askMult *= rand(0.72, 0.85);
   }
 
-  const askingPrice = roundMoney(perceived * askMult, 5000);
+  let askingPrice = roundMoney(perceived * askMult, 5000);
   const minMult = mood === "acil" ? rand(0.85, 0.92) : mood === "sabirli" ? rand(0.93, 0.97) : rand(0.88, 0.95);
-  const minPrice = roundMoney(askingPrice * minMult, 1000);
+  let minPrice = roundMoney(askingPrice * minMult, 1000);
+  if (luxury) {
+    // Lüks ilanlar hiçbir koşulda 10 mn ₺'nin altına inmez (istenen de pazarlık tabanı da)
+    askingPrice = Math.max(askingPrice, roundMoney(LUXURY_FLOOR + rand(300000, 1500000), 5000));
+    minPrice = Math.max(minPrice, LUXURY_FLOOR);
+  }
 
   const sellerName =
     sellerType === "galeriden"

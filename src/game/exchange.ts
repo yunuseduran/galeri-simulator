@@ -117,7 +117,7 @@ const COUNTRIES: { name: string; flag: string; segments: Segment[] }[] = [
   { name: "Azerbaycan", flag: "🇦🇿", segments: ["orta", "suv", "ekonomi"] },
   { name: "Gürcistan", flag: "🇬🇪", segments: ["ekonomi", "orta", "suv"] },
   { name: "Romanya", flag: "🇷🇴", segments: ["ekonomi", "ticari", "orta"] },
-  { name: "Katar", flag: "🇶🇦", segments: ["ust", "suv"] },
+  { name: "Katar", flag: "🇶🇦", segments: ["ust", "suv", "luks"] },
   { name: "Libya", flag: "🇱🇾", segments: ["klasik", "ticari", "ekonomi"] },
 ];
 

@@ -40,6 +40,17 @@ export const MODELS: ModelDef[] = [
     chassis: [{ code: "B8", minYear: 2008, maxYear: 2015 }, { code: "B9", minYear: 2016, maxYear: 2026 }] },
   { brand: "Volvo", model: "S60 T4", segment: "ust", basePrice: 2900000, minYear: 2012, maxYear: 2026, fuels: ["benzin"], weight: 3,
     chassis: [{ code: "Y20", minYear: 2012, maxYear: 2018 }, { code: "Z60", minYear: 2019, maxYear: 2026 }] },
+  // Lüks: yalnızca kasası 10 milyon ₺'yi aşan oyunculara çıkar (generateLuxuryCar); fiyatlar hep 10 mn ₺ üstü
+  { brand: "Porsche", model: "911 Carrera S", segment: "luks", basePrice: 19000000, minYear: 2016, maxYear: 2026, fuels: ["benzin"], weight: 5,
+    chassis: [{ code: "991", minYear: 2016, maxYear: 2019 }, { code: "992", minYear: 2020, maxYear: 2026 }] },
+  { brand: "Range Rover", model: "Autobiography", segment: "luks", basePrice: 17000000, minYear: 2016, maxYear: 2026, fuels: ["dizel", "benzin"], weight: 5,
+    chassis: [{ code: "L405", minYear: 2016, maxYear: 2021 }, { code: "L460", minYear: 2022, maxYear: 2026 }] },
+  { brand: "Mercedes-Maybach", model: "S 580", segment: "luks", basePrice: 31000000, minYear: 2016, maxYear: 2026, fuels: ["benzin"], weight: 3,
+    chassis: [{ code: "X222", minYear: 2016, maxYear: 2020 }, { code: "Z223", minYear: 2021, maxYear: 2026 }] },
+  { brand: "Bentley", model: "Continental GT", segment: "luks", basePrice: 34000000, minYear: 2016, maxYear: 2026, fuels: ["benzin"], weight: 3 },
+  { brand: "Lamborghini", model: "Urus", segment: "luks", basePrice: 30000000, minYear: 2019, maxYear: 2026, fuels: ["benzin"], weight: 2 },
+  { brand: "Ferrari", model: "Roma", segment: "luks", basePrice: 42000000, minYear: 2021, maxYear: 2026, fuels: ["benzin"], weight: 1 },
+  { brand: "Rolls-Royce", model: "Ghost", segment: "luks", basePrice: 58000000, minYear: 2016, maxYear: 2026, fuels: ["benzin"], weight: 1 },
   { brand: "Skoda", model: "Superb 1.5 TSI", segment: "ust", basePrice: 2500000, minYear: 2012, maxYear: 2026, fuels: ["benzin", "dizel"], weight: 4,
     chassis: [{ code: "3T", minYear: 2012, maxYear: 2015 }, { code: "3V", minYear: 2016, maxYear: 2026 }] },
   // SUV

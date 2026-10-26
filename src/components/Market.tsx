@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Listing } from "../types";
 import { cityByPlate, roadDistance } from "../data/cities";
 import { LEGAL_LABELS } from "../types";
+import { LUXURY_UNLOCK_MONEY } from "../game/carFactory";
 import {
   expertiseCostFor,
   legalCost,
@@ -48,14 +49,24 @@ export function Market() {
     const far = withKm.filter((x) => x.km > 300).sort(sortFn);
     const hot = withKm.filter((x) => x.l.sellerMood === "acil").sort(sortFn);
     const premium = withKm.filter((x) => x.l.car.segment === "ust" && !!x.l.car.chassis).sort(sortFn);
+    const luxury = withKm.filter((x) => x.l.car.segment === "luks").sort(sortFn);
     return [
+      {
+        key: "luks",
+        title: "👑 Lüks galeri — 10 milyon ₺ üstü",
+        items: luxury,
+        note:
+          state.money >= LUXURY_UNLOCK_MONEY || luxury.length > 0
+            ? "Porsche, Bentley, Maybach, Ferrari… yalnızca büyük sermayeliler için"
+            : `Kasanız ${(LUXURY_UNLOCK_MONEY / 1_000_000).toFixed(0)} milyon ₺'yi aşınca açılır`,
+      },
       { key: "premium", title: "💎 Üst segment — kasa kodlu araçlar", items: premium, note: "BMW G20/G30, Mercedes W206/G-Kasa, Audi B9…" },
       { key: "hot", title: "🔥 Fırsat rafı — acil satılıklar", items: hot, note: "Sahibi acele ediyor, pazarlık payı yüksek" },
       { key: "here", title: `📍 Bulunduğun il — ${cityByPlate(state.currentCity).name}`, items: here, note: "Hemen inceleyip pazarlığa oturabilirsin" },
       { key: "near", title: "🚗 Yakın iller (≤300 km)", items: near, note: "Kısa yol, düşük masraf" },
       { key: "far", title: "🗺️ Uzak iller", items: far, note: "Uzun yol ama bazen en iyi fiyatlar burada" },
     ];
-  }, [state.listings, state.currentCity]);
+  }, [state.listings, state.currentCity, state.money >= LUXURY_UNLOCK_MONEY]);
 
   const open = openId ? state.listings.find((l) => l.id === openId) ?? null : null;
 
@@ -92,7 +103,9 @@ export function Market() {
             </span>
           </div>
           {s.items.length === 0 ? (
-            <div className="shelf-empty">Bu rafta şu an araç yok.</div>
+            <div className="shelf-empty">
+              {s.key === "luks" ? `🔒 ${s.note}.` : "Bu rafta şu an araç yok."}
+            </div>
           ) : (
             <div className="shelf-row">
               {s.items.slice(0, 30).map(({ l, km }) => (

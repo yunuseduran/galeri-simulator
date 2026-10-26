@@ -775,6 +775,12 @@ select:focus {
 .hud-dock::-webkit-scrollbar {
   display: none;
 }
+.hud-dock--overlay > .hud-btn:first-child {
+  margin-left: auto;
+}
+.hud-dock--overlay > .hud-btn:last-child {
+  margin-right: auto;
+}
 .hud-btn {
   display: flex;
   flex-direction: column;
@@ -891,10 +897,14 @@ select:focus {
 }
 .hud-dock--overlay {
   position: absolute;
-  left: 50%;
+  left: 8px;
+  right: 8px;
+  width: fit-content;
+  margin: 0 auto;
   bottom: max(10px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: 60;
+  /* Taşınca sol uç kapanmasın: ortalama yerine kenar boşluklarıyla (aşağıda) */
+  justify-content: flex-start;
   max-width: calc(100% - 16px);
   padding: 6px;
   background: rgba(15, 20, 32, 0.72);
@@ -1098,9 +1108,12 @@ select:focus {
     display: none;
   }
   .hud-dock--overlay {
+    left: 4px;
+    right: 4px;
     max-width: calc(100% - 8px);
     gap: 4px;
     padding: 4px;
+    overflow-x: auto;
   }
   .hud-btn {
     min-width: 54px;
