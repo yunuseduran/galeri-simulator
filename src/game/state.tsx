@@ -215,6 +215,8 @@ export function newGameState(
     rivals: generateRivals(homeCity),
     facilities: { showroom: 1 },
     notes: [],
+    cases: [],
+    lawyerXp: 0,
     exchange: initialExchange(),
     exports: [],
     log: [
@@ -268,6 +270,8 @@ const emptyState: GameState = {
   rivals: [],
   facilities: { showroom: 1 },
   notes: [],
+  cases: [],
+  lawyerXp: 0,
   exchange: initialExchange(),
   exports: [],
   log: [],

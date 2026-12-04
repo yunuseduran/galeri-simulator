@@ -161,6 +161,37 @@ export interface Listing {
 
 export type LegalIssue = "haciz" | "rehin" | "sahte";
 
+/** Dava dosyası türü: sorunlu araç, ödenmeyen senet, müşterinin açtığı dava */
+export type CaseKind = "arac" | "senet" | "musteri";
+export type CaseStatus = "acik" | "kazanildi" | "kaybedildi" | "uzlasildi";
+export type EvidenceResult = "iyi" | "bos" | "ters";
+
+export interface LegalCase {
+  id: string;
+  kind: CaseKind;
+  /** haciz/rehin/sahte (araç), gecikme (senet), haciz/rehin/sahte (müşteri) */
+  sub: string;
+  carId?: string;
+  noteId?: string;
+  customerName?: string;
+  carLabel: string;
+  templateId: string;
+  /** Şablon değişkenleri (karşı taraf, kurum, tutar...) */
+  vars: Record<string, string | number>;
+  openingText: string;
+  openedDay: number;
+  hearingDay: number;
+  postponed: boolean;
+  evidence: Record<string, { result: EvidenceResult; text: string }>;
+  /** Dosya gücü 0-100 */
+  strength: number;
+  /** Açılıştaki referans tutar: araçta uzlaşma bedeli, senette kalan alacak, müşteride baz ceza */
+  baseAmount: number;
+  status: CaseStatus;
+  outcomeText?: string;
+  closedDay?: number;
+}
+
 export const LEGAL_LABELS: Record<LegalIssue, string> = {
   haciz: "Araç üzerinde haciz var",
   rehin: "Banka rehni / kredi borcu var",
@@ -390,6 +421,10 @@ export interface GameState {
   facilities: Record<string, number>;
   /** Taksitli satışlardan doğan senetler */
   notes: Senet[];
+  /** Dava dosyaları (açık ve kapanmış) */
+  cases: LegalCase[];
+  /** Kadrolu avukatın kazandığı dosya sayısı (deneyim) */
+  lawyerXp: number;
   exchange: ExchangeState;
   exports: ExportOffer[];
   log: LogEntry[];
