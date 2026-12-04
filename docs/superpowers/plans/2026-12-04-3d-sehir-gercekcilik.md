@@ -221,3 +221,9 @@ assert(p.pos.distanceTo(p.tgt) <= 46, "kontrol uzaklık sınırı içinde");
 - Çizim çağrısı: 75 · üçgen: 1024
 - Kare süresi: ölçülemedi. Önizleme paneli görünür olmadığından tarayıcı kareleri kısıyor (8 sn'de 20 kare); bu sayı oyunun hızını göstermez.
 - Derlenmiş JS: 917.73 kB (gzip 258.36 kB)
+
+### Sonra (2026-12-04, 1280x800, genel görünüm, yalnızca vitrin kurulu kayıt)
+
+- Çizim çağrısı: 195 · üçgen: 69.044 (tüm tesisler kuruluyken yaklaşık 290 · 81.000)
+- Kare süresi: 16,7 ms (masaüstü tarayıcı, panel görünürken). Telefon: doğrulanmadı.
+- `public/models`: 3,65 MB

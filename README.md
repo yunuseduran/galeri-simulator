@@ -85,3 +85,7 @@ krediler, başarımlar ve tüm denge sabitleri) + C# portları (`GameData.cs`, `
 
 Vite + React + TypeScript. Kayıt: tarayıcı localStorage (otomatik, hesap bazlı).
 Mobil sarmalayıcı: Capacitor 8 (Android).
+
+## 3D modeller
+
+Şehirdeki modeller [Kenney](https://kenney.nl) paketlerindendir (CC0). Ayrıntı: `public/models/LICENSES.md`.
