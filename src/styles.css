@@ -1581,3 +1581,153 @@ table.city-table th {
 .nudges button.plus {
   color: var(--green);
 }
+
+/* ---- Tam ekran sürüş ---- */
+.drive-full {
+  position: fixed;
+  inset: 0;
+  z-index: 260;
+  background: #111;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+.drive-canvas {
+  position: absolute;
+  inset: 0;
+}
+.drive-top {
+  position: absolute;
+  top: max(6px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(12, 16, 26, 0.72);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.drive-top .spacer {
+  flex: 1;
+}
+.drive-speed {
+  font-size: 18px;
+}
+.drive-progress {
+  flex-basis: 100%;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+.drive-progress > div {
+  height: 100%;
+  background: var(--accent);
+}
+.drive-notes {
+  position: absolute;
+  top: calc(max(6px, env(safe-area-inset-top)) + 54px);
+  right: max(8px, env(safe-area-inset-right));
+  width: min(300px, 70vw);
+  display: grid;
+  gap: 6px;
+  pointer-events: none;
+}
+.drive-notes .hint {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(12, 16, 26, 0.72);
+  color: var(--accent2);
+  font-size: 12.5px;
+  animation: fadeIn 0.4s;
+}
+.drive-notes .hint.muted {
+  color: var(--muted);
+}
+.drive-tip {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  max-width: 86vw;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(12, 16, 26, 0.85);
+  text-align: center;
+  font-size: 14px;
+}
+.drive-result {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 14px 20px;
+  border-radius: 14px;
+  background: rgba(12, 16, 26, 0.9);
+  border: 2px solid var(--green);
+  color: var(--green);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.drive-result.bad {
+  border-color: var(--red);
+  color: var(--red);
+}
+.drive-pedals {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.pedal-side {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+}
+.drive-pedals .pedal {
+  pointer-events: auto;
+  touch-action: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  font-size: 17px;
+  font-weight: 800;
+  background: rgba(22, 29, 46, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+}
+.drive-pedals .pedal.gas {
+  height: 120px;
+  border-color: var(--green);
+  color: var(--green);
+}
+.drive-pedals .pedal.brake {
+  border-color: var(--red);
+  color: var(--red);
+}
+.drive-pedals .pedal.steer {
+  width: 88px;
+  height: 88px;
+  font-size: 26px;
+}
+.drive-pedals .pedal:active {
+  background: var(--accent);
+  color: #1a1205;
+}
+/* dar ekranda yön tuşları pedalların üstüne çıkar */
+@media (max-width: 420px) {
+  .drive-pedals .pedal-side {
+    flex-direction: column;
+  }
+  .drive-pedals .pedal-side:first-child {
+    flex-direction: column-reverse;
+  }
+}
