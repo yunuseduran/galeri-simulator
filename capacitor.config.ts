@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "com.duran.galerisimulator",
-  appName: "Galeri Simülatörü",
+  appName: "Galeri Hayatı Simülatörü",
   webDir: "dist",
   android: {
     allowMixedContent: false,

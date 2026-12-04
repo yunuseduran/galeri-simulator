@@ -2,6 +2,7 @@ import type { Car } from "../types";
 import { COSMETIC_LABELS, FUEL_LABELS, PART_KEYS, PART_LABELS, SEGMENT_LABELS } from "../types";
 import { fmtMoney } from "../game/state";
 import { PartBar } from "./ui";
+import { CarPhoto } from "./CarPhoto";
 
 /**
  * Araç teknik detayları.
@@ -24,6 +25,7 @@ export function CarSpecs({
 
   return (
     <div>
+      <CarPhoto car={car} variant="hero" credit />
       <div className="row" style={{ marginBottom: 8 }}>
         <span className="tag blue">{SEGMENT_LABELS[car.segment]}</span>
         <span className="tag">{car.year}</span>

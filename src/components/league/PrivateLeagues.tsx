@@ -30,7 +30,7 @@ async function share(league: LeagueSummary): Promise<string> {
   const url = inviteUrl(league.code) ?? undefined;
   try {
     if (navigator.share) {
-      await navigator.share({ title: "Galeri Simülatörü ligi", text, url });
+      await navigator.share({ title: "Galeri Hayatı Simülatörü ligi", text, url });
       return "";
     }
   } catch {

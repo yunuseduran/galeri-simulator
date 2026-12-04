@@ -19,6 +19,7 @@ import {
   type NegoResult,
   type SellerNegoState,
 } from "../game/negotiation";
+import { CarPhoto } from "./CarPhoto";
 import { CarSpecs } from "./CarSpecs";
 import { PriceNudges } from "./PriceNudges";
 import { ChatBox, MoneyInput } from "./ui";
@@ -126,7 +127,7 @@ function ShelfCard({ listing, km, onOpen }: { listing: Listing; km: number; onOp
   const moodClass = listing.sellerMood === "acil" ? "red" : listing.sellerMood === "sabirli" ? "blue" : "";
   return (
     <div className="shelf-card" onClick={onOpen} role="button" tabIndex={0}>
-      <div className="shelf-car">🚗</div>
+      <CarPhoto car={car} variant="thumb" />
       <div className="shelf-title">
         {car.year} {car.brand} {car.model}
         {car.chassis && <span style={{ color: "var(--accent2)" }}> · {car.chassis}</span>}

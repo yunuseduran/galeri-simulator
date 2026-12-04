@@ -22,7 +22,7 @@ export function NewGame() {
   return (
     <div className="newgame">
       <div className="logo">🚗💨</div>
-      <h1>GALERİ SİMÜLATÖRÜ</h1>
+      <h1>GALERİ HAYATI SİMÜLATÖRÜ</h1>
       <p className="tagline">
         Türkiye'nin 81 ilinde araba al, tamir et, parlat... ve kârına sat!
       </p>

@@ -6,6 +6,7 @@ import { migrateSave, useGame } from "../game/state";
 import { currentUser } from "../game/auth";
 import { deleteAccount } from "../game/cloud";
 import { Modal } from "./ui";
+import { CAR_PHOTOS } from "../data/carPhotos";
 
 export const APP_VERSION = "1.0";
 
@@ -14,6 +15,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [muted, setMutedState] = useState(isMuted());
   const [backup, setBackup] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [credits, setCredits] = useState(false);
 
   async function copyBackup() {
     const json = JSON.stringify(state);
@@ -121,9 +123,48 @@ export function Settings({ onClose }: { onClose: () => void }) {
         ❌ Hesabı Sil
       </button>
 
+      <button style={{ marginTop: 12 }} onClick={() => setCredits(true)}>
+        📷 Görsel kaynakları
+      </button>
+      {credits && <PhotoCredits onClose={() => setCredits(false)} />}
+
       <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14 }}>
-        Galeri Simülatörü v{APP_VERSION} · Gün {state.day} · Seviye {state.level}
+        Galeri Hayatı Simülatörü v{APP_VERSION} · Gün {state.day} · Seviye {state.level}
       </p>
+      <div className="close-row">
+        <button onClick={onClose}>Kapat</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Fotoğraf lisansları fotoğrafçının adını, lisansı ve kaynağı göstermeyi gerektirir */
+function PhotoCredits({ onClose }: { onClose: () => void }) {
+  return (
+    <Modal title="📷 Görsel kaynakları" onClose={onClose} wide>
+      <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        Araç fotoğrafları Wikimedia Commons'tan, serbest lisanslarla alınmıştır ve yalnız boyutları küçültülmüştür.
+        Fotoğraflar modeli temsil eder; oyundaki aracın kendisi değildir. Markalar sahiplerine aittir.
+      </p>
+      <ul className="credits-list">
+        {Object.entries(CAR_PHOTOS).map(([key, p]) => (
+          <li key={key}>
+            <strong>{key.replace("|", " ")}</strong> — {p.author} ·{" "}
+            {p.licenseUrl ? (
+              <a href={p.licenseUrl} target="_blank" rel="noopener noreferrer">
+                {p.license}
+              </a>
+            ) : (
+              p.license
+            )}{" "}
+            ·{" "}
+            <a href={p.source} target="_blank" rel="noopener noreferrer">
+              kaynak
+            </a>
+            {p.note && <span style={{ color: "var(--muted)" }}> · {p.note}</span>}
+          </li>
+        ))}
+      </ul>
       <div className="close-row">
         <button onClick={onClose}>Kapat</button>
       </div>
