@@ -1,19 +1,27 @@
 // Bulut hesabı, kayıt eşitleme ve canlı lig (Supabase).
-// Telefondaki kayıt asıl kaynaktır; bulut, açılışta eşitlenir ve her değişiklik
-// 3 sn sonra sunucuya gönderilir. Sunucu kaydı denetler, ligi kendisi yazar.
+// Telefondaki kayıt asıl kaynaktır. Bulut açılışta eşitlenir; sonra değişiklikler 15 sn
+// biriktirilip (ya da uygulama arka plana geçince hemen) tek tek sunucuya gönderilir.
+// Sunucu kaydı denetler, ligi kendisi yazar.
 
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { GameState } from "../types";
-import { reconcile, usernameKey, usernameToEmail, validateUsername } from "./cloudLogic";
+import { reconcile, uploadable, usernameKey, usernameToEmail, validateUsername } from "./cloudLogic";
 
 export type AuthResult = { ok: true } | { ok: false; error: string };
-export type CloudStatus = "offline" | "syncing" | "synced" | "flagged";
+export type CloudStatus = "offline" | "syncing" | "synced" | "flagged" | "error";
 
 const SESSION_KEY = "galeri-sim-session-v2";
 const SAVE_PREFIX = "galeri-sim-save-v1::";
 const REV_PREFIX = "galeri-sim-rev::";
-const SAVE_DELAY = 3000;
+const DIRTY_PREFIX = "galeri-sim-dirty::";
+const RESET_PREFIX = "galeri-sim-reset::";
+const NOTICE_KEY = "galeri-sim-cloud-notice";
+const LEGACY_ACCOUNTS = "galeri-sim-accounts-v1";
+const LEGACY_SESSION = "galeri-sim-session-v1";
+const LEGACY_PROFILES = "galeri-sim-profiles-v1";
+const SAVE_DELAY = 15000;
+const RETRY_DELAY = 30000;
 const INIT_TIMEOUT = 6000;
 
 const URL = import.meta.env?.VITE_SUPABASE_URL as string | undefined;
@@ -22,7 +30,7 @@ const ANON = import.meta.env?.VITE_SUPABASE_ANON_KEY as string | undefined;
 const supabase: SupabaseClient | null =
   URL && ANON ? createClient(URL, ANON, { auth: { persistSession: true, storageKey: "galeri-sim-auth" } }) : null;
 
-// ---------- yerel oturum (eşzamanlı okunur) ----------
+// ---------- yerel oturum ve anahtarlar (eşzamanlı okunur) ----------
 
 interface LocalSession {
   userId: string;
@@ -51,40 +59,50 @@ export function saveKeyFor(username: string): string {
   return SAVE_PREFIX + usernameKey(username);
 }
 
-function revKey(username: string) {
-  return REV_PREFIX + usernameKey(username);
-}
-
-function localRev(username: string): number {
-  return Number(localStorage.getItem(revKey(username)) ?? 0) || 0;
-}
-
-function setLocalRev(username: string, rev: number) {
-  localStorage.setItem(revKey(username), String(rev));
-}
+const key = (prefix: string, username: string) => prefix + usernameKey(username);
+const localRev = (u: string) => Number(localStorage.getItem(key(REV_PREFIX, u)) ?? 0) || 0;
+const setLocalRev = (u: string, rev: number) => localStorage.setItem(key(REV_PREFIX, u), String(rev));
+const isDirty = (u: string) => localStorage.getItem(key(DIRTY_PREFIX, u)) === "1";
+const setDirty = (u: string, v: boolean) =>
+  v ? localStorage.setItem(key(DIRTY_PREFIX, u), "1") : localStorage.removeItem(key(DIRTY_PREFIX, u));
+const resetPending = (u: string) => localStorage.getItem(key(RESET_PREFIX, u)) === "1";
 
 // ---------- durum (arayüz için) ----------
 
-let status: CloudStatus = "offline";
-let flagReason: string | null = null;
-const listeners = new Set<() => void>();
-let snapshot: { status: CloudStatus; flagReason: string | null } = { status, flagReason };
+interface Snapshot {
+  status: CloudStatus;
+  reason: string | null;
+  notice: string | null;
+}
 
-function setStatus(next: CloudStatus, reason: string | null = flagReason) {
-  status = next;
-  flagReason = reason;
-  snapshot = { status, flagReason };
+let snapshot: Snapshot = {
+  status: "offline",
+  reason: null,
+  notice: typeof localStorage === "undefined" ? null : localStorage.getItem(NOTICE_KEY),
+};
+const listeners = new Set<() => void>();
+
+function setStatus(status: CloudStatus, reason: string | null = null) {
+  snapshot = { ...snapshot, status, reason };
   listeners.forEach((l) => l());
 }
 
-export function useCloudStatus(): { status: CloudStatus; flagReason: string | null } {
-  return useSyncExternalStore(
+export function dismissCloudNotice() {
+  localStorage.removeItem(NOTICE_KEY);
+  snapshot = { ...snapshot, notice: null };
+  listeners.forEach((l) => l());
+}
+
+/** `reason`: işaret nedeni ya da hata açıklaması; `notice`: oyuncuya bir kez gösterilecek bilgi */
+export function useCloudStatus(): Snapshot & { flagReason: string | null } {
+  const s = useSyncExternalStore(
     (l) => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
     () => snapshot
   );
+  return { ...s, flagReason: s.status === "flagged" ? s.reason : null };
 }
 
 // ---------- kayıt gönderme ----------
@@ -97,149 +115,248 @@ interface SubmitResult {
   data?: GameState;
 }
 
-let lastSynced: string | null = null; // son başarıyla gönderilen kayıt metni
-let cloudHasSave = false;
+class PermanentError extends Error {}
+
+let lastSynced: string | null = null; // son başarıyla gönderilen (ilansız) kayıt metni
 let pending: GameState | null = null;
 let timer = 0;
-let pendingReset: Promise<void> | null = null;
+let inFlight: Promise<void> | null = null;
+let reconciled = false;
+let reloading = false;
+
+/** Buluttaki kayıt telefona yazıldı ve sayfa yenileniyor: oyun bu arada yerel kaydı ezmemeli */
+export function isCloudReloading(): boolean {
+  return reloading;
+}
 
 function applyFlag(r: { flagged: boolean; flag_reason: string | null }) {
   setStatus(r.flagged ? "flagged" : "synced", r.flagged ? r.flag_reason : null);
 }
 
 /** Buluttaki daha yeni kayıt telefona yazılır ve oyun yeniden yüklenir */
-function adoptCloud(username: string, data: GameState, rev: number) {
+function adoptCloud(username: string, data: GameState, rev: number, notice?: string) {
+  reloading = true;
+  pending = null;
   localStorage.setItem(saveKeyFor(username), JSON.stringify(data));
   setLocalRev(username, rev);
-  lastSynced = null;
-  window.dispatchEvent(new Event("galeri-cloud-pulled"));
+  setDirty(username, false);
+  if (notice) localStorage.setItem(NOTICE_KEY, notice);
+  window.location.reload();
 }
 
-async function submit(username: string, json: string): Promise<void> {
-  if (!supabase) return;
+function classify(error: { message?: string; code?: string; status?: number }): Error {
+  const m = (error.message ?? "").toLowerCase();
+  if (error.status === 401 || error.status === 403 || m.includes("jwt") || m.includes("oturum yok")) {
+    return new PermanentError("Oturumun sona erdi. Çıkış yapıp yeniden giriş yap.");
+  }
+  if (m.includes("geçersiz kayıt") || m.includes("çok büyük")) {
+    return new PermanentError("Kayıt sunucuya kabul edilmedi.");
+  }
+  return new Error(error.message ?? "bağlantı");
+}
+
+async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase!.rpc(name, args);
+  if (error) throw classify(error);
+  return data as T;
+}
+
+/** Yeni oyun isteği sunucuya ulaşana kadar telefonda saklanır */
+async function runPendingReset(username: string) {
+  if (!resetPending(username)) return;
+  await rpc("reset_save");
+  localStorage.removeItem(key(RESET_PREFIX, username));
+}
+
+async function submit(username: string, state: GameState): Promise<void> {
+  const json = JSON.stringify(uploadable(state));
+  if (json === lastSynced) {
+    setDirty(username, false);
+    return;
+  }
   const rev = localRev(username) + 1;
-  setStatus(status === "flagged" ? "flagged" : "syncing");
-  const { data, error } = await supabase.rpc("submit_save", { p_data: JSON.parse(json), p_rev: rev });
-  if (error) throw error;
-  const r = data as SubmitResult;
+  if (snapshot.status !== "flagged") setStatus("syncing");
+  const r = await rpc<SubmitResult>("submit_save", { p_data: JSON.parse(json), p_rev: rev });
   if (r.status === "stale") {
-    if (r.data) adoptCloud(username, r.data, Number(r.rev));
+    if (r.data) adoptCloud(username, r.data, Number(r.rev), "Başka bir cihazdaki daha yeni kaydın yüklendi.");
     return;
   }
   setLocalRev(username, rev);
   lastSynced = json;
-  cloudHasSave = true;
+  if (readSession()?.username === username && pending === null) setDirty(username, false);
   applyFlag(r);
 }
 
-async function flush() {
-  timer = 0;
+/** Tek seferde bir gönderim; gönderim sürerken gelen değişiklik bir sonrakine kalır */
+function flush(): Promise<void> {
+  if (timer) {
+    window.clearTimeout(timer);
+    timer = 0;
+  }
+  if (inFlight) return inFlight;
   const s = readSession();
-  const state = pending;
-  if (!s || !state || !supabase) return;
-  pending = null;
-  try {
-    if (pendingReset) await pendingReset;
-    const json = JSON.stringify(state);
-    if (json === lastSynced) return;
-    await submit(s.username, json);
-  } catch {
-    pending = pending ?? state; // sonra tekrar dene
-    setStatus("offline");
-    timer = window.setTimeout(flush, 30000);
-  }
-}
-
-/** Her oyun değişikliğinde çağrılır; 3 sn sonra son hâl buluta gider */
-export function queueSave(state: GameState): void {
-  if (!supabase || !readSession()) return;
-  if (!state.started) {
-    // yeni oyun: buluttaki eski kayıt ve işaret silinir
-    if (cloudHasSave && !pendingReset) {
-      cloudHasSave = false;
-      lastSynced = null;
-      pendingReset = resetCloudSave().finally(() => (pendingReset = null));
+  if (!supabase || !s || reloading) return Promise.resolve();
+  inFlight = (async () => {
+    try {
+      if (!reconciled) await syncOnStart(s);
+      await runPendingReset(s.username);
+      const state = pending;
+      pending = null;
+      if (state) await submit(s.username, state);
+    } catch (e) {
+      if (e instanceof PermanentError) {
+        setStatus("error", e.message);
+        return;
+      }
+      setStatus("offline");
+      timer = window.setTimeout(() => void flush(), RETRY_DELAY);
+    } finally {
+      inFlight = null;
+      if (pending && !timer && !reloading && snapshot.status !== "error") {
+        timer = window.setTimeout(() => void flush(), SAVE_DELAY);
+      }
     }
-    return;
-  }
+  })();
+  return inFlight;
+}
+
+/** Her oyun değişikliğinde çağrılır; birikip buluta gider */
+export function queueSave(state: GameState): void {
+  const s = readSession();
+  if (!supabase || !s || reloading || !state.started) return;
   pending = state;
-  if (!timer) timer = window.setTimeout(flush, SAVE_DELAY);
+  setDirty(s.username, true);
+  if (!timer && !inFlight) timer = window.setTimeout(() => void flush(), SAVE_DELAY);
 }
 
-export async function resetCloudSave(): Promise<void> {
-  if (!supabase || !readSession()) return;
-  const { error } = await supabase.rpc("reset_save");
-  if (!error) setStatus("synced", null);
+/** Oyuncu "Oyunu Sıfırla" dedi: buluttaki kayıt da silinecek (internet yoksa sonra) */
+export function requestCloudReset(): void {
+  const s = readSession();
+  if (!s) return;
+  localStorage.setItem(key(RESET_PREFIX, s.username), "1");
+  pending = null;
+  lastSynced = null;
+  if (timer) {
+    window.clearTimeout(timer);
+    timer = 0;
+  }
+  if (supabase) void flush();
 }
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && typeof document !== "undefined") {
   window.addEventListener("online", () => {
-    if (pending && !timer) timer = window.setTimeout(flush, 500);
+    if ((pending || !reconciled) && readSession()) void flush();
   });
-  window.addEventListener("galeri-cloud-pulled", () => window.location.reload());
+  // uygulama arka plana geçerken bekleyen kayıt hemen gitsin
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && pending) void flush();
+  });
+  window.addEventListener("pagehide", () => {
+    if (pending) void flush();
+  });
 }
 
 // ---------- açılış ----------
 
-function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([p, new Promise<T>((_, reject) => window.setTimeout(() => reject(new Error("zaman aşımı")), ms))]);
+/** Eski (yalnız telefonda) hesabın kaydı yeni hesaba taşınır, eski anahtarlar silinir */
+function migrateLegacySave(username: string) {
+  const target = saveKeyFor(username);
+  let accounts: Record<string, { username: string }> = {};
+  try {
+    accounts = JSON.parse(localStorage.getItem(LEGACY_ACCOUNTS) ?? "{}");
+  } catch {
+    /* bozuksa yok say */
+  }
+  const ids = Object.keys(accounts);
+  if (!ids.length) return;
+  if (!localStorage.getItem(target)) {
+    const lastId = localStorage.getItem(LEGACY_SESSION);
+    const sameName = ids.find((id) => usernameKey(accounts[id].username) === usernameKey(username));
+    const pick = sameName ?? (lastId && accounts[lastId] ? lastId : ids.length === 1 ? ids[0] : null);
+    const raw = pick ? localStorage.getItem(SAVE_PREFIX + pick) : null;
+    if (raw) {
+      localStorage.setItem(target, raw);
+      setDirty(username, true);
+    }
+  }
+  for (const id of ids) if (SAVE_PREFIX + id !== target) localStorage.removeItem(SAVE_PREFIX + id);
+  localStorage.removeItem(LEGACY_ACCOUNTS);
+  localStorage.removeItem(LEGACY_SESSION);
+  localStorage.removeItem(LEGACY_PROFILES);
 }
 
-/** Eski (yalnız telefonda) hesabın kaydı yeni anahtara taşınır */
-function migrateLegacySave(username: string) {
-  const key = saveKeyFor(username);
-  if (localStorage.getItem(key)) return;
-  const legacy = SAVE_PREFIX + username.trim().toLowerCase();
-  const raw = localStorage.getItem(legacy);
-  if (raw) localStorage.setItem(key, raw);
+/** Bu cihazda eski (yalnız telefonda) hesap var mı — giriş ekranı uyarısı için */
+export function hasLegacyAccounts(): boolean {
+  return !!localStorage.getItem(LEGACY_ACCOUNTS);
 }
 
 async function syncOnStart(s: LocalSession) {
   if (!supabase) return;
   migrateLegacySave(s.username);
+  await runPendingReset(s.username);
   const { data, error } = await supabase.from("saves").select("data, rev, flagged, flag_reason").maybeSingle();
-  if (error) throw error;
+  if (error) throw classify(error);
   const localRaw = localStorage.getItem(saveKeyFor(s.username));
   const cloud = data ? { rev: Number(data.rev), hasSave: true } : null;
-  cloudHasSave = !!data;
-  const action = reconcile({ rev: localRev(s.username), hasSave: !!localRaw }, cloud);
-  if (action === "pull" && data) {
+  const action = reconcile({ rev: localRev(s.username), hasSave: !!localRaw, dirty: isDirty(s.username) }, cloud);
+  reconciled = true;
+  if ((action === "pull" || action === "pull-conflict") && data) {
+    const notice = action === "pull-conflict" ? "Başka bir cihazdaki daha yeni kaydın yüklendi; bu telefondaki son ilerleme kullanılmadı." : undefined;
+    if (initDone) {
+      adoptCloud(s.username, data.data as GameState, Number(data.rev), notice); // oyun açıldıktan sonra: yeniden yükle
+      return;
+    }
     localStorage.setItem(saveKeyFor(s.username), JSON.stringify(data.data));
     setLocalRev(s.username, Number(data.rev));
+    setDirty(s.username, false);
+    if (notice) {
+      localStorage.setItem(NOTICE_KEY, notice);
+      snapshot = { ...snapshot, notice };
+    }
     lastSynced = JSON.stringify(data.data);
     applyFlag(data);
   } else if (action === "push" && localRaw) {
-    if (cloud && localRev(s.username) <= cloud.rev) setLocalRev(s.username, cloud.rev);
-    await submit(s.username, localRaw);
+    if (cloud) setLocalRev(s.username, Math.max(localRev(s.username), cloud.rev));
+    await submit(s.username, JSON.parse(localRaw) as GameState);
   } else if (data) {
-    lastSynced = localRaw;
+    lastSynced = JSON.stringify(uploadable(JSON.parse(localRaw ?? "null") ?? data.data));
     applyFlag(data);
-  } else setStatus("synced", null);
+  } else setStatus("synced");
 }
+
+let initDone = false;
 
 /** Uygulama çizilmeden önce: oturumu geri yükler ve kaydı eşitler. Hiçbir zaman reddetmez. */
 export async function initCloud(): Promise<void> {
   if (!supabase) return;
+  const client = supabase;
+  let abandoned = false;
+  const work = (async () => {
+    const { data, error } = await client.auth.getSession();
+    if (abandoned) return;
+    const local = readSession();
+    if (!data.session) {
+      // yalnızca sunucu "oturum yok" derse çıkış; bağlantı hatasında yerel oturumla devam
+      if (!error && local) writeSession(null);
+      if (error) setStatus("offline");
+      return;
+    }
+    if (!local || local.userId !== data.session.user.id) {
+      const { data: p } = await client.from("profiles").select("username").eq("id", data.session.user.id).maybeSingle();
+      if (abandoned || !p) return;
+      writeSession({ userId: data.session.user.id, username: p.username });
+    }
+    await syncOnStart(readSession()!);
+  })();
   try {
-    await withTimeout(
-      (async () => {
-        const { data } = await supabase.auth.getSession();
-        const local = readSession();
-        if (!data.session) {
-          if (local) writeSession(null); // oturum düşmüş: yeniden giriş gerekir
-          return;
-        }
-        if (!local || local.userId !== data.session.user.id) {
-          const { data: p } = await supabase.from("profiles").select("username").eq("id", data.session.user.id).maybeSingle();
-          if (!p) return;
-          writeSession({ userId: data.session.user.id, username: p.username });
-        }
-        await syncOnStart(readSession()!);
-      })(),
-      INIT_TIMEOUT
-    );
+    await Promise.race([work, new Promise((_, reject) => window.setTimeout(() => reject(new Error("zaman aşımı")), INIT_TIMEOUT))]);
   } catch {
-    setStatus("offline");
+    // zaman aşımı: oyun telefondaki kayıtla açılır; geç gelen eşitleme oyunu yeniden yükleyerek uygulanır
+    abandoned = true;
+    if (snapshot.status !== "error") setStatus("offline");
+    void work.catch(() => {});
+  } finally {
+    initDone = true;
   }
 }
 
@@ -247,7 +364,10 @@ export async function initCloud(): Promise<void> {
 
 function authError(message: string): string {
   const m = message.toLowerCase();
-  if (m.includes("already registered") || m.includes("already been registered")) return "Bu kullanıcı adı zaten alınmış.";
+  if (m.includes("already registered") || m.includes("already been registered") || m.includes("database error saving new user")) {
+    return "Bu kullanıcı adı zaten alınmış.";
+  }
+  if (m.includes("not confirmed")) return "Sunucuda e-posta doğrulaması açık; yöneticinin kapatması gerekiyor.";
   if (m.includes("password")) return "Şifre en az 6 karakter olmalı.";
   if (m.includes("invalid login") || m.includes("invalid credentials")) return "Kullanıcı adı ya da şifre hatalı.";
   if (m.includes("fetch") || m.includes("network")) return "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.";
@@ -260,15 +380,15 @@ export async function cloudRegister(name: string, pass: string): Promise<AuthRes
   if (bad) return { ok: false, error: bad };
   if (pass.length < 6) return { ok: false, error: "Şifre en az 6 karakter olmalı." };
   try {
-    const { data, error } = await supabase.auth.signUp({ email: usernameToEmail(name), password: pass });
+    // profil, sunucuda kayıtla aynı anda açılır; ad alınmışsa hesap hiç oluşmaz
+    const { data, error } = await supabase.auth.signUp({
+      email: usernameToEmail(name),
+      password: pass,
+      options: { data: { username: name.trim() } },
+    });
     if (error) return { ok: false, error: authError(error.message) };
     if (!data.session || !data.user) {
       return { ok: false, error: "Sunucuda e-posta doğrulaması açık; yöneticinin kapatması gerekiyor." };
-    }
-    const claim = await supabase.rpc("claim_username", { p_username: name.trim() });
-    if (claim.error) {
-      await supabase.auth.signOut({ scope: "local" });
-      return { ok: false, error: "Bu kullanıcı adı zaten alınmış." };
     }
     writeSession({ userId: data.user.id, username: name.trim() });
     return { ok: true };
@@ -292,25 +412,28 @@ export async function cloudLogin(name: string, pass: string): Promise<AuthResult
 }
 
 export async function cloudLogout(): Promise<void> {
-  if (timer) {
-    window.clearTimeout(timer);
-    await flush(); // bekleyen kayıt gitsin
+  if (pending) {
+    // bekleyen kayıt gitsin, ama çıkış takılmasın
+    await Promise.race([flush(), new Promise((r) => window.setTimeout(r, 3000))]);
   }
   writeSession(null);
+  pending = null;
   lastSynced = null;
-  cloudHasSave = false;
+  reconciled = false;
   await supabase?.auth.signOut({ scope: "local" }).catch(() => {});
 }
 
 export async function deleteAccount(): Promise<AuthResult> {
   const s = readSession();
   if (!supabase || !s) return { ok: false, error: "Oturum yok." };
-  const { error } = await supabase.rpc("delete_account");
-  if (error) return { ok: false, error: authError(error.message) };
+  try {
+    await rpc("delete_account");
+  } catch (e) {
+    return { ok: false, error: authError((e as Error).message) };
+  }
   if (timer) window.clearTimeout(timer);
   pending = null;
-  localStorage.removeItem(saveKeyFor(s.username));
-  localStorage.removeItem(revKey(s.username));
+  for (const p of [SAVE_PREFIX, REV_PREFIX, DIRTY_PREFIX, RESET_PREFIX]) localStorage.removeItem(key(p, s.username));
   writeSession(null);
   await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   return { ok: true };
@@ -348,10 +471,14 @@ function toRow(r: Record<string, unknown>): LeagueRow {
   };
 }
 
-/** İlk 100 oyuncu + kendi satırın; lig değiştikçe kendiliğinden yenilenir */
-export function useLeague(): { rows: LeagueRow[]; me: LeagueRow | null; loading: boolean; error: boolean } {
+let channelSeq = 0;
+
+/** İlk 100 oyuncu, kendi satırın ve gerçek sıran; lig değiştikçe kendiliğinden yenilenir */
+export function useLeague(): { rows: LeagueRow[]; me: LeagueRow | null; myRank: number | null; total: number; loading: boolean; error: boolean } {
   const [rows, setRows] = useState<LeagueRow[]>([]);
   const [me, setMe] = useState<LeagueRow | null>(null);
+  const [myRank, setMyRank] = useState<number | null>(null);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(!!supabase);
   const [error, setError] = useState(!supabase);
 
@@ -362,8 +489,9 @@ export function useLeague(): { rows: LeagueRow[]; me: LeagueRow | null; loading:
     let refetch = 0;
     const load = async () => {
       const userId = readSession()?.userId;
-      const [top, mine] = await Promise.all([
+      const [top, count, mine] = await Promise.all([
         client.from("league").select(COLUMNS).eq("flagged", false).order("total_profit", { ascending: false }).limit(100),
+        client.from("league").select("user_id", { count: "exact", head: true }).eq("flagged", false),
         userId ? client.from("league").select(COLUMNS).eq("user_id", userId).maybeSingle() : Promise.resolve({ data: null, error: null }),
       ]);
       if (!alive) return;
@@ -374,11 +502,21 @@ export function useLeague(): { rows: LeagueRow[]; me: LeagueRow | null; loading:
       }
       setError(false);
       setRows((top.data ?? []).map(toRow));
-      setMe(mine.data ? toRow(mine.data as Record<string, unknown>) : null);
+      setTotal(count.count ?? 0);
+      const mineRow = mine.data ? toRow(mine.data as Record<string, unknown>) : null;
+      setMe(mineRow);
+      if (mineRow && !mineRow.flagged) {
+        const above = await client
+          .from("league")
+          .select("user_id", { count: "exact", head: true })
+          .eq("flagged", false)
+          .gt("total_profit", mineRow.totalProfit);
+        if (alive) setMyRank((above.count ?? 0) + 1);
+      } else setMyRank(null);
     };
     void load();
     const channel: RealtimeChannel = client
-      .channel("league-live")
+      .channel(`league-live-${++channelSeq}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "league" }, () => {
         if (!refetch) refetch = window.setTimeout(() => ((refetch = 0), void load()), 800);
       })
@@ -390,5 +528,5 @@ export function useLeague(): { rows: LeagueRow[]; me: LeagueRow | null; loading:
     };
   }, []);
 
-  return { rows, me, loading, error };
+  return { rows, me, myRank, total, loading, error };
 }

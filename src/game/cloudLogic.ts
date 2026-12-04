@@ -1,6 +1,13 @@
-// Bulut hesabı için saf kurallar (testlenir)
+// Bulut hesabı için saf kurallar (testlenir). Sunucudaki kurallarla birebir aynı olmalı:
+// supabase/migrations/0002_inceleme.sql (username_key, kullanıcı adı deseni).
 
-const NAME_RE = /^[\p{L}\p{N}_]{3,16}$/u;
+import type { GameState } from "../types";
+
+/** Yalnızca İngilizce ve Türkçe harfler: benzer görünen yabancı harflerle taklit engellenir */
+const NAME_RE = /^[A-Za-z0-9_ÇĞİÖŞÜçğıöşü]{3,16}$/;
+
+const UPPER = "ABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZ";
+const LOWER = "abcçdefgğhıijklmnoöpqrsştuüvwxyz";
 
 /** Hata metni ya da geçerliyse null */
 export function validateUsername(name: string): string | null {
@@ -11,26 +18,51 @@ export function validateUsername(name: string): string | null {
   return null;
 }
 
-/** Büyük-küçük harf farkı gözetmeyen anahtar (sunucudaki username_key ile aynı kural) */
+/** Büyük-küçük harf farkı gözetmeyen anahtar; Türkçe I/İ elle eşlenir (cihaz diline bağlı değil) */
 export function usernameKey(name: string): string {
-  return name.trim().toLocaleLowerCase("tr-TR");
+  return Array.from(name.trim().normalize("NFC"), (ch) => {
+    const i = UPPER.indexOf(ch);
+    return i >= 0 ? LOWER[i] : ch;
+  }).join("");
 }
 
-/** Supabase e-posta ister: ad, oyuncunun hiç görmediği ASCII bir adrese dönüştürülür */
+const ASCII: Record<string, string> = { ç: "c-", ğ: "g-", ı: "i-", ö: "o-", ş: "s-", ü: "u-" };
+
+/**
+ * Supabase e-posta ister: ad, oyuncunun hiç görmediği bir adrese dönüştürülür.
+ * `.invalid` alanı hiçbir zaman kimseye ait olamaz; şifre sıfırlama postası kimsenin eline geçmez.
+ */
 export function usernameToEmail(name: string): string {
-  const hex = Array.from(new TextEncoder().encode(usernameKey(name)), (b) => b.toString(16).padStart(2, "0")).join("");
-  return `u${hex}@oyuncu.galerisim.app`;
+  const local = Array.from(usernameKey(name), (ch) => ASCII[ch] ?? ch).join("");
+  return `${local}@oyuncu.galerisim.invalid`;
 }
 
-export interface SaveSide {
+export interface LocalSide {
+  rev: number;
+  hasSave: boolean;
+  /** son başarılı gönderimden sonra telefonda değişiklik oldu mu */
+  dirty: boolean;
+}
+
+export interface CloudSide {
   rev: number;
   hasSave: boolean;
 }
 
-/** Açılışta telefon ve bulut kaydından hangisi geçerli: büyük sürüm kazanır */
-export function reconcile(local: SaveSide, cloud: SaveSide | null): "push" | "pull" | "none" {
+/**
+ * Açılışta telefon ve bulut kaydından hangisi geçerli: büyük sürüm kazanır.
+ * Sürümler eşitse ve telefonda gönderilmemiş (çevrimdışı) ilerleme varsa telefon kazanır.
+ * Telefonda gönderilmemiş ilerleme varken bulut daha yeniyse bulut kazanır ama oyuncuya haber verilir.
+ */
+export function reconcile(local: LocalSide, cloud: CloudSide | null): "push" | "pull" | "pull-conflict" | "none" {
   const c = cloud?.hasSave ? cloud.rev : -1;
   const l = local.hasSave ? local.rev : -1;
-  if (l === c) return "none";
-  return l > c ? "push" : "pull";
+  if (l > c) return "push";
+  if (l < c) return local.hasSave && local.dirty ? "pull-conflict" : "pull";
+  return local.hasSave && local.dirty ? "push" : "none";
+}
+
+/** Buluta giden kayıt: ilanlar (kaydın çoğu) gönderilmez, açılışta yeniden üretilir */
+export function uploadable(state: GameState): GameState {
+  return { ...state, listings: [] };
 }

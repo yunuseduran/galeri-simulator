@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { login, register } from "../game/auth";
-import { useLeague } from "../game/cloud";
+import { hasLegacyAccounts, useLeague } from "../game/cloud";
 import { fmtMoney } from "../game/state";
-import { cityByPlate } from "../data/cities";
+import { cityName } from "../data/cities";
 
 export function Login({ onAuthed }: { onAuthed: () => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -96,6 +96,14 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
         <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 12, marginBottom: 0 }}>
           🔒 İlerlemen buluta kaydedilir: başka bir telefondan aynı kullanıcı adıyla girip kaldığın
           yerden devam edebilirsin. Kullanıcı adı 3-16 karakter, şifre en az 6 karakter.
+          {hasLegacyAccounts() && (
+            <>
+              <br />
+              <strong style={{ color: "var(--accent2)" }}>
+                Bu cihazda eski bir galerin var: "Kayıt Ol" ile yeni hesap açınca ilerlemen o hesaba taşınır.
+              </strong>
+            </>
+          )}
         </p>
       </div>
 
@@ -118,7 +126,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
                   <td>{p.username}</td>
                   <td>
                     {p.galleryName}
-                    {p.homeCity && <span style={{ color: "var(--muted)" }}> · {cityByPlate(p.homeCity).name}</span>}
+                    <span style={{ color: "var(--muted)" }}> · {cityName(p.homeCity)}</span>
                   </td>
                   <td style={{ color: p.totalProfit >= 0 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>
                     {fmtMoney(p.totalProfit)}

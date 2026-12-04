@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
 import { fmtMoney, travelCostFor, travelHours, useGame } from "../game/state";
 import { currentUser, logout } from "../game/auth";
-import { useCloudStatus } from "../game/cloud";
+import { dismissCloudNotice, useCloudStatus } from "../game/cloud";
 import { titleFor, xpNeeded } from "../game/career";
 import { travelCostMultiplier } from "../game/facilities";
 import { isMuted, setMuted, sfx } from "../game/sound";
@@ -84,6 +84,11 @@ export function TopBar() {
           {cloud.status === "offline" && (
             <span className="cloud-mark" title="Çevrimdışı — bağlanınca kaydedilecek">
               ☁️✕
+            </span>
+          )}
+          {cloud.status === "error" && (
+            <span className="cloud-mark" title={cloud.reason ?? "Bulut kaydı çalışmıyor"}>
+              ☁️⚠️
             </span>
           )}
           {cloud.status === "flagged" && (
@@ -265,6 +270,17 @@ export function TopBar() {
               }}
             >
               🚪 Çıkış
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {(cloud.notice || cloud.status === "error") && (
+        <Modal title="☁️ Bulut kaydı" onClose={dismissCloudNotice}>
+          <p style={{ fontSize: 14 }}>{cloud.notice ?? cloud.reason}</p>
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <button className="primary" onClick={dismissCloudNotice}>
+              Tamam
             </button>
           </div>
         </Modal>

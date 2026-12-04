@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cityByPlate } from "../data/cities";
+import { cityByPlate, cityName } from "../data/cities";
 import { playerRank } from "../game/rivals";
 import { useCloudStatus, useLeague } from "../game/cloud";
 import { titleFor } from "../game/career";
@@ -7,11 +7,9 @@ import { fmtMoney, useGame } from "../game/state";
 import { LeagueScene } from "./scenes/TabScenes";
 
 function PlayersLeague() {
-  const { rows, me, loading, error } = useLeague();
+  const { rows, me, myRank, total, loading, error } = useLeague();
   const cloud = useCloudStatus();
   const myId = me?.userId;
-  // senin sıran: senden fazla kârı olan işaretsiz oyuncu sayısı + 1 (ilk 100'ün dışında da doğru)
-  const myRank = me && !me.flagged ? rows.filter((r) => r.totalProfit > me.totalProfit).length + 1 : null;
   const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`);
 
   return (
@@ -28,7 +26,7 @@ function PlayersLeague() {
             <div style={{ fontSize: 12, color: "var(--muted)" }}>SIRANIZ</div>
             <div className={myRank === 1 ? "rank-1" : ""} style={{ fontSize: 30, fontWeight: 900 }}>
               {myRank === null ? "—" : myRank === 1 ? "🥇 1" : `#${myRank}`}
-              <span style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}> / {rows.length || 1}</span>
+              <span style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}> / {total || 1}</span>
             </div>
           </div>
         </div>
@@ -80,7 +78,7 @@ function PlayersLeague() {
                     {r.userId === myId ? " (SİZ)" : ""}
                   </td>
                   <td>{r.galleryName ?? "—"}</td>
-                  <td>{r.homeCity ? cityByPlate(r.homeCity).name : "—"}</td>
+                  <td>{cityName(r.homeCity)}</td>
                   <td title={titleFor(r.level)}>Lv {r.level}</td>
                   <td>{r.carsSold} araç</td>
                   <td style={{ color: r.totalProfit >= 0 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>

@@ -38,15 +38,19 @@ function save(day, { money = 0, inv = [], notes = [], loans = [], holdings = {},
   const c = new Client(pgConfig());
   await c.connect();
   const users = {};
-  for (const n of ["a", "b", "c", "d"]) {
+  const tag = crypto.randomUUID().slice(0, 6).replace(/-/g, "");
+  /** Supabase kaydı gibi: kullanıcı adı meta veride gelir, profil tetikleyiciyle açılır */
+  async function addUser(n, username) {
     const id = crypto.randomUUID();
-    users[n] = id;
     await c.query(
-      `insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at)
-       values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now())`,
-      [id, `${n}-${id.slice(0, 8)}@${DOMAIN}`]
+      `insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_user_meta_data, created_at, updated_at)
+       values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', $3::jsonb, now(), now())`,
+      [id, `${n}-${id.slice(0, 8)}@${DOMAIN}`, JSON.stringify(username === undefined ? {} : { username })]
     );
+    users[n] = id;
+    return id;
   }
+  for (const n of ["a", "b", "c", "e", "f", "g"]) await addUser(n, `Test${n.toUpperCase()}_${tag}`);
 
   /** `who` kullanıcısı olarak tek sorgu */
   async function as(who, sql, params = []) {
@@ -73,13 +77,16 @@ function save(day, { money = 0, inv = [], notes = [], loans = [], holdings = {},
   };
 
   try {
-    const tag = users.a.slice(0, 6);
-    await as("a", "select public.claim_username($1)", [`TestA_${tag}`]);
-    await as("b", "select public.claim_username($1)", [`TestB_${tag}`]);
-    await as("c", "select public.claim_username($1)", [`TestC_${tag}`]);
-    assert(await fails(() => as("d", "select public.claim_username($1)", [`testa_${tag}`])), "alınmış ad (büyük-küçük farklı) yeni hesaba verilmez");
-    assert(await fails(() => as("d", "select public.claim_username($1)", ["a b"])), "geçersiz ad reddedilir");
+    let p = await as("a", "select username from public.profiles where id = $1", [users.a]);
+    assert(p.rows[0]?.username === `TestA_${tag}`, "kayıt olunca profil kendiliğinden açılır");
+    p = await as("b", "select username from public.profiles where id = $1", [users.a]);
+    assert(p.rows.length === 0, "başkasının profili okunamaz");
+    assert(await fails(() => addUser("d", `testa_${tag}`)), "alınmış ad (büyük-küçük farklı) yeni hesaba verilmez, hesap da açılmaz");
+    assert(await fails(() => addUser("d", "a b")), "geçersiz ad reddedilir");
+    assert(await fails(() => addUser("d", undefined)), "adsız (oyun dışından) kayıt reddedilir");
+    assert(await fails(() => addUser("d", "Ωmega")), "Türkçe dışı harf reddedilir");
 
+    assert(await fails(() => submit("a", { ...save(1, { money: 1_500_000 }), homeCity: 999 }, 1)), "geçersiz il kodu reddedilir");
     let r = await submit("a", save(1, { money: 1_500_000 }), 1);
     assert(r.status === "ok" && !r.flagged, "ilk kayıt (gün 1, 1,5M) geçer");
     let lg = await as("a", "select * from public.league where user_id = $1", [users.a]);
@@ -120,8 +127,28 @@ function save(day, { money = 0, inv = [], notes = [], loans = [], holdings = {},
     assert(await fails(() => as("b", "insert into public.league(user_id, username) values ($1, 'hile')", [users.b])), "lige doğrudan yazılamaz");
     assert(await fails(() => as("b", "insert into public.saves(user_id, data) values ($1, '{}')", [users.b])), "kayda doğrudan yazılamaz");
 
+    r = await submit("e", save(5, { money: 1_500_000 }), 1);
+    assert(r.flagged, "ilk kayıt 2. günden ileride olamaz (sıfırdan büyük gün hilesi)");
+    r = await submit("f", save(1, { money: 1_500_000, profit: 20_000_000 }), 1);
+    assert(r.flagged, "servet artmadan kâr şişirilemez");
+
+    // borsa: günlük piyasa değeriyle sayılır, yavaş yükselen portföy satılınca işaretlenmez
+    let money = 1_000_000;
+    let price = 6000;
+    r = await submit("g", save(1, { money: 1_500_000 }), 1);
+    for (let day = 2; day <= 16; day++) {
+      if (day > 2) price = Math.round(price * 1.08);
+      const holdings = { DOGE: { qty: 200, cost: 1_200_000 } };
+      r = await submit("g", { ...save(day, { money, holdings }), exchange: { holdings, prices: { DOGE: price } } }, day);
+    }
+    r = await submit("g", save(17, { money: money + 200 * price, profit: 200 * price - 1_200_000 }), 17);
+    assert(!r.flagged, "portföy değeri iki haftada 3 katına çıkıp satılınca işaretlenmez");
+
     await as("a", "select public.reset_save()");
-    r = await submit("a", save(1, { money: 1_500_000 }), 12);
+    r = await submit("a", save(6, { money: 1_500_000 }), 12);
+    assert(r.flagged, "sıfırlama sonrası ilk kayıt da 2. günden ileride olamaz");
+    await as("a", "select public.reset_save()");
+    r = await submit("a", save(1, { money: 1_500_000 }), 13);
     assert(r.status === "ok" && !r.flagged, "yeni oyun işareti temizler");
 
     await as("a", "select public.delete_account()");

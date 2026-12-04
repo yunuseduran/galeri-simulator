@@ -1,3 +1,4 @@
+import { requestCloudReset } from "../game/cloud";
 import { useState } from "react";
 import type { GameState } from "../types";
 import { isMuted, setMuted, sfx } from "../game/sound";
@@ -94,7 +95,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
         className="danger"
         onClick={() => {
           if (confirm("Tüm ilerleme silinecek ve yeni oyun başlayacak. Bu işlem geri alınamaz. Emin misiniz?")) {
-            dispatch({ type: "RESET" });
+            requestCloudReset();
+              dispatch({ type: "RESET" });
             onClose();
           }
         }}
@@ -106,6 +108,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         style={{ marginLeft: 8 }}
         onClick={async () => {
           const name = currentUser();
+          if (!confirm("Hesabını ve buluttaki tüm ilerlemeni kalıcı olarak silmek istediğine emin misin?")) return;
           const typed = prompt(
             `Hesabın ve tüm ilerlemen kalıcı olarak silinecek. Onaylamak için kullanıcı adını yaz: ${name}`
           );

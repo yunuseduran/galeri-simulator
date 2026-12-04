@@ -46,7 +46,7 @@ import {
 import { carValue } from "./valuation";
 import { chance, randInt, roundMoney, uid } from "./rng";
 import { currentUser, saveKeyFor } from "./auth";
-import { queueSave } from "./cloud";
+import { isCloudReloading, queueSave } from "./cloud";
 
 const SAVE_VERSION = 1;
 
@@ -1327,7 +1327,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const key = activeSaveKey();
     const user = currentUser();
-    if (!key || !user) return;
+    if (!key || !user || isCloudReloading()) return;
     if (state.started) {
       try {
         localStorage.setItem(key, JSON.stringify(state));
@@ -1337,7 +1337,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
     } else {
       localStorage.removeItem(key);
     }
-    // buluta 3 sn sonra gider; oyun sıfırlandıysa buluttaki kayıt da silinir
+    // birikip buluta gider (buluttaki kaydı yalnızca açık "Oyunu Sıfırla" isteği siler)
     queueSave(state);
   }, [state]);
 

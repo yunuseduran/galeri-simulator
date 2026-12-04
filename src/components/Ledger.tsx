@@ -1,3 +1,4 @@
+import { requestCloudReset } from "../game/cloud";
 import { fmtMoney, useGame } from "../game/state";
 import { LedgerScene } from "./scenes/TabScenes";
 
@@ -67,6 +68,7 @@ export function Ledger() {
           className="danger"
           onClick={() => {
             if (confirm("Tüm ilerleme silinecek ve yeni oyun başlayacak. Emin misiniz?")) {
+              requestCloudReset();
               dispatch({ type: "RESET" });
             }
           }}

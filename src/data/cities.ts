@@ -89,6 +89,11 @@ export const CITIES: City[] = [
   { plate: 81, name: "Düzce", lat: 40.84, lon: 31.16 },
 ];
 
+/** Bilinmeyen plakada çökmez (başka oyuncudan gelen veri için) */
+export function cityName(plate: number | null | undefined): string {
+  return CITIES.find((c) => c.plate === plate)?.name ?? "—";
+}
+
 export function cityByPlate(plate: number): City {
   const c = CITIES.find((c) => c.plate === plate);
   if (!c) throw new Error("Bilinmeyen plaka: " + plate);
