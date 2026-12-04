@@ -3,9 +3,16 @@ import { LOTS, type FlyTarget } from "./layout";
 
 const OVERVIEW_POS = new THREE.Vector3(16, 15, 24);
 const OVERVIEW_TGT = new THREE.Vector3(0, 0.5, 0);
+// telefon (dikey): vitrin, tamirhane ve yol kadrajda
+// dar ekranda iki parsel yan yana sığmadığı için kamera yol boyunca, çaprazdan bakar
+const PORTRAIT_TGT = new THREE.Vector3(-5.5, 0.8, 5.5);
+const PORTRAIT_OFFSET = new THREE.Vector3(0.624, 0.707, 0.332).setLength(39);
 
 /** Kameranın uçacağı konum. Dikey ekranda (aspect < 1) bina kadraja sığsın diye uzaklaşır. */
 export function cameraPreset(target: FlyTarget, aspect: number): { pos: THREE.Vector3; tgt: THREE.Vector3 } {
+  if (target === "overview" && aspect < 1) {
+    return { pos: PORTRAIT_TGT.clone().add(PORTRAIT_OFFSET), tgt: PORTRAIT_TGT.clone() };
+  }
   const preset = basePreset(target);
   if (aspect < 1 && target !== "overview") {
     preset.pos.sub(preset.tgt).multiplyScalar(Math.min(2.2, 1 / Math.max(0.45, aspect))).add(preset.tgt);

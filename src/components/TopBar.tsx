@@ -55,6 +55,7 @@ export function TopBar() {
   const [muted, setMutedState] = useState(isMuted());
   const [selCity, setSelCity] = useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const city = cityByPlate(state.currentCity);
   const repEmoji =
@@ -64,7 +65,7 @@ export function TopBar() {
   return (
     <>
       <div className="topbar">
-        <span className="brand">🚗 {state.galleryName}</span>
+        <span className="brand hide-m">🚗 {state.galleryName}</span>
         <div className="stat money-wrap">
           <span className="label">Kasa</span>
           <span
@@ -95,7 +96,7 @@ export function TopBar() {
             {repEmoji} {state.reputation}/100
           </span>
         </div>
-        <div className="stat" title={`"${titleFor(state.level)}" — ${state.xp}/${xpNeeded(state.level)} XP`}>
+        <div className="stat hide-m" title={`"${titleFor(state.level)}" — ${state.xp}/${xpNeeded(state.level)} XP`}>
           <span className="label">Seviye</span>
           <span className="value" style={{ color: "var(--accent2)" }}>
             ⬆️ Lv {state.level}
@@ -125,7 +126,7 @@ export function TopBar() {
             {state.inventory.length}/{state.gallerySlots} araç
           </span>
         </div>
-        <div className="stat">
+        <div className="stat hide-m">
           <span className="label">Konum</span>
           <span className="value">
             📍 {city.name} ({String(city.plate).padStart(2, "0")})
@@ -134,6 +135,7 @@ export function TopBar() {
         <div className="spacer" />
         {state.hour >= 21 && <span className="hour-warn">🌙 Vakit geç oldu</span>}
         <button
+          className="hide-m"
           title={muted ? "Sesi aç" : "Sesi kapat"}
           onClick={() => {
             const m = !muted;
@@ -144,10 +146,11 @@ export function TopBar() {
         >
           {muted ? "🔇" : "🔊"}
         </button>
-        <button title="Ayarlar, yedek, sıfırlama" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">
+        <button className="hide-m" title="Ayarlar, yedek, sıfırlama" onClick={() => setSettingsOpen(true)} aria-label="Ayarlar">
           ⚙️
         </button>
         <button
+          className="hide-m"
           title="Oyunun adım adım tanıtım turunu başlat"
           onClick={() => {
             sfx.click();
@@ -156,7 +159,7 @@ export function TopBar() {
         >
           🎓 Turu Başlat
         </button>
-        <button onClick={() => setTravelOpen(true)}>🗺️ Seyahat</button>
+        <button className="hide-m" onClick={() => setTravelOpen(true)}>🗺️ Seyahat</button>
         <button className="primary" onClick={() => setConfirmEnd(true)}>
           🌙 Günü Bitir
         </button>
@@ -175,6 +178,17 @@ export function TopBar() {
           <span className="value">👤 {currentUser()}</span>
         </span>
         <button
+          className="show-m"
+          aria-label="Menü"
+          onClick={() => {
+            sfx.click();
+            setMenuOpen(true);
+          }}
+        >
+          ☰
+        </button>
+        <button
+          className="hide-m"
           title="Çıkış yap (ilerlemen kayıtlı kalır)"
           onClick={() => {
             logout();
@@ -184,6 +198,61 @@ export function TopBar() {
           🚪 Çıkış
         </button>
       </div>
+
+      {menuOpen && (
+        <Modal title={`🚗 ${state.galleryName}`} onClose={() => setMenuOpen(false)}>
+          <p style={{ fontSize: 14, marginTop: 0 }}>
+            ⬆️ Lv {state.level} · {titleFor(state.level)} ({state.xp}/{xpNeeded(state.level)} XP)
+            <br />
+            📍 {city.name} · 🏢 {state.inventory.length}/{state.gallerySlots} araç · 👤 {currentUser()}
+          </p>
+          <div className="menu-list">
+            <button
+              onClick={() => {
+                setMenuOpen(false);
+                setTravelOpen(true);
+              }}
+            >
+              🗺️ Seyahat
+            </button>
+            <button
+              onClick={() => {
+                const m = !muted;
+                setMuted(m);
+                setMutedState(m);
+                if (!m) sfx.click();
+              }}
+            >
+              {muted ? "🔇 Sesi aç" : "🔊 Sesi kapat"}
+            </button>
+            <button
+              onClick={() => {
+                setMenuOpen(false);
+                setSettingsOpen(true);
+              }}
+            >
+              ⚙️ Ayarlar
+            </button>
+            <button
+              onClick={() => {
+                setMenuOpen(false);
+                sfx.click();
+                window.dispatchEvent(new Event("galeri-start-tour"));
+              }}
+            >
+              🎓 Turu Başlat
+            </button>
+            <button
+              onClick={() => {
+                logout();
+                window.location.reload();
+              }}
+            >
+              🚪 Çıkış
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
 

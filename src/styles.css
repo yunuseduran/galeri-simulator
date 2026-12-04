@@ -1072,10 +1072,34 @@ select:focus {
   font-size: 13px;
 }
 
+.hud-top .topbar button.show-m {
+  display: none;
+}
+.menu-list {
+  display: grid;
+  gap: 8px;
+}
+.menu-list button {
+  min-height: 44px;
+}
+
 /* ---- Mobil tam sürüm: telefon düzeni ---- */
 @media (max-width: 640px) {
   .hide-m {
     display: none !important;
+  }
+  .hud-top .topbar {
+    flex-wrap: nowrap;
+  }
+  .hud-top .topbar .stat .value,
+  .hud-top .topbar button {
+    white-space: nowrap;
+  }
+  .hud-top .topbar button.show-m {
+    display: inline-block;
+  }
+  .hud-top .topbar .spacer {
+    flex: 1 1 0;
   }
   .hud-top .topbar {
     padding: 6px 8px;
@@ -1117,6 +1141,7 @@ select:focus {
   }
   .hud-btn {
     min-width: 54px;
+    min-height: 44px;
     padding: 6px 6px;
   }
   .hud-btn .hud-emoji {
@@ -1139,13 +1164,27 @@ select:focus {
     font-size: 11.8px;
   }
   .screen-overlay {
-    padding-top: 96px;
+    padding-top: 66px;
   }
   .screen-card {
-    max-height: calc(100% - 86px);
+    max-height: calc(100% - 76px);
   }
   .panel-body {
     padding: 10px 10px 30px;
+  }
+}
+
+/* dar telefonda üst bar tek satırda kalsın (genel mobil kurallardan sonra gelmeli) */
+@media (max-width: 640px) {
+  .hud-top .topbar {
+    gap: 4px 8px;
+  }
+  .hud-top .topbar .stat .value {
+    font-size: 11.5px;
+  }
+  .hud-top .topbar button {
+    padding: 6px 8px;
+    font-size: 11.5px;
   }
 }
 

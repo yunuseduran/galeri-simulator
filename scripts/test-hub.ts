@@ -71,3 +71,25 @@ const glass = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMater
 const group = new THREE.Group().add(solid, glass);
 markShadows(group);
 assert(solid.castShadow && solid.receiveShadow && !glass.castShadow, "katı yüzey gölge düşürür, cam düşürmez");
+
+// ---- dikey ekran genel görünümü ----
+const pv = cameraPreset("overview", 0.46);
+const pcam = new THREE.PerspectiveCamera(45, 0.46, 0.1, 200);
+pcam.position.copy(pv.pos);
+pcam.lookAt(pv.tgt);
+pcam.updateMatrixWorld();
+for (const [x, y, z] of [[-13, 1.5, 2.5], [-3.5, 1.5, 3], [-8, 0, 12]]) {
+  const v = new THREE.Vector3(x, y, z).project(pcam);
+  assert(Math.abs(v.x) <= 0.95 && Math.abs(v.y) <= 0.65 && v.z < 1, `dikey kadrajda ${x},${z}`);
+}
+assert(pv.pos.distanceTo(pv.tgt) <= 46, "kontrol uzaklık sınırı içinde");
+// vitrin ve tamirhane parselleri bütünüyle kadrajda
+const corners: [number, number, number][] = [];
+for (const [cx, cz, w, d, ht] of [[-13, 2.5, 9, 6, 3], [-3.5, 3, 6, 5, 0.1]]) {
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, ht]) corners.push([cx + (sx * w) / 2, y, cz + (sz * d) / 2]);
+}
+const worst = corners.reduce((m, c) => {
+  const v = new THREE.Vector3(...c).project(pcam);
+  return Math.max(m, Math.abs(v.x), Math.abs(v.y) / 0.67);
+}, 0);
+assert(worst <= 1, `dikey kadrajda parsel köşeleri (en uç ${worst.toFixed(2)})`);

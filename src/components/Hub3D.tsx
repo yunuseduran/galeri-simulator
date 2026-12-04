@@ -78,7 +78,9 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       t: number;
       dur: number;
     } | null = null;
+    let lastTarget: FlyTarget = "overview";
     flyRef.current = (target: FlyTarget) => {
+      lastTarget = target;
       const preset = cameraPreset(target, camera.aspect);
       tween = {
         fromPos: camera.position.clone(),
@@ -91,6 +93,14 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       controls.enabled = false;
     };
 
+    /** Genel görünümü ekranın yönüne göre yerleştirir */
+    function placeOverview() {
+      const preset = cameraPreset("overview", camera.aspect);
+      camera.position.copy(preset.pos);
+      controls.target.copy(preset.tgt);
+      controls.update();
+    }
+
     function resize() {
       const w = container!.clientWidth;
       const h = container!.clientHeight;
@@ -99,9 +109,12 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       camera.updateProjectionMatrix();
     }
     resize();
+    placeOverview();
     // boyut değişince tuval silinir; çizim durmuş olsa da bir kare çiz
     const ro = new ResizeObserver(() => {
+      const wasPortrait = camera.aspect < 1;
       resize();
+      if (lastTarget === "overview" && !tween && wasPortrait !== camera.aspect < 1) placeOverview();
       renderer.render(scene, camera);
     });
     ro.observe(container);

@@ -108,7 +108,7 @@ export const TOUR_STEPS: TourStep[] = [
     fly: "overview",
     emoji: "🌙",
     title: "12) Günü bitir — döngü",
-    text: "Sağ üstteki 🌙 Günü Bitir: atölye işleri ilerler, yeni ilanlar ve müşteriler gelir, taksitler tahsil edilir, borsa değişir. Üst bardan 🗺️ Seyahat ile başka illere gidersin.",
+    text: "Sağ üstteki 🌙 Günü Bitir: atölye işleri ilerler, yeni ilanlar ve müşteriler gelir, taksitler tahsil edilir, borsa değişir. 🗺️ Seyahat ile başka illere gidersin (telefonda ☰ menüsünde).",
     tip: "İlk hamlen: İlanlar → bulunduğun ildeki bir araca bak, ekspertiz yaptır ve pazarlığa otur. Bol kazançlar! 🚗💨",
   },
 ];
