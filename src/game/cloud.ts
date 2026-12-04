@@ -51,6 +51,15 @@ function writeSession(s: LocalSession | null) {
   else localStorage.removeItem(SESSION_KEY);
 }
 
+/** Rekabet modülü (compete.ts) için */
+export function cloudClient(): SupabaseClient | null {
+  return supabase;
+}
+
+export function sessionUserId(): string | null {
+  return readSession()?.userId ?? null;
+}
+
 export function sessionUsername(): string | null {
   return readSession()?.username ?? null;
 }
@@ -452,9 +461,10 @@ export interface LeagueRow {
   level: number;
   day: number;
   flagged: boolean;
+  trophies: number;
 }
 
-const COLUMNS = "user_id, username, gallery_name, home_city, total_profit, cars_sold, reputation, level, day, flagged";
+const COLUMNS = "user_id, username, gallery_name, home_city, total_profit, cars_sold, reputation, level, day, flagged, trophies";
 
 function toRow(r: Record<string, unknown>): LeagueRow {
   return {
@@ -468,6 +478,7 @@ function toRow(r: Record<string, unknown>): LeagueRow {
     level: Number(r.level),
     day: Number(r.day),
     flagged: !!r.flagged,
+    trophies: Number(r.trophies ?? 0),
   };
 }
 
