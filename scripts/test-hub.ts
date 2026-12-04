@@ -9,6 +9,8 @@ import { labelText } from "../src/components/hub3d/labels";
 import { fitInside, scatter } from "../src/components/hub3d/props";
 import { newGameState } from "../src/game/state";
 import { compactMoney } from "../src/components/compactMoney";
+import { steerFromTilt, tiltDegrees } from "../src/components/drive/tilt";
+import { nudgePrice } from "../src/components/priceNudge";
 import { makeCar, makePerson } from "../src/components/hub3d/fallbacks";
 import { fitModel, loadModels, MODEL_FILES } from "../src/components/hub3d/models";
 import { createLighting, markShadows } from "../src/components/hub3d/environment";
@@ -217,3 +219,18 @@ const l2 = createLighting(fresh);
 l2.update(21, 0.016);
 const s2 = fresh.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as THREE.DirectionalLight;
 assert(s2.intensity < 0.5 && (fresh.background as THREE.Color).getHex() === 0x0c1030, "gece açılan oyun gece başlar");
+
+// ---- pazarlık yüzde tuşları ----
+assert(nudgePrice(1_000_000, 5) === 1_050_000 && nudgePrice(1_000_000, -20) === 800_000, "yüzde uygulanır");
+assert(nudgePrice(123_456, 1) === 125_000, "1.000 ₺'ye yuvarlanır");
+assert(nudgePrice(0, 10) === 0 && nudgePrice(0, -10) === 0, "boş kutu boş kalır");
+assert(nudgePrice(2_000, -20) === 1_000, "1.000 ₺'nin altına inmez");
+
+// ---- eğimle direksiyon ----
+assert(steerFromTilt(2, 0) === 0 && steerFromTilt(-2.9, 0) === 0, "ölü bölge");
+assert(steerFromTilt(25, 0) === 1 && steerFromTilt(-40, 0) === -1, "tam dönüş ve sınır");
+assert(Math.abs(steerFromTilt(14, 0) - 0.5) < 1e-9, "ölü bölgeden sonra doğrusal");
+assert(steerFromTilt(30, 10) === steerFromTilt(20, 0), "başlangıç eğimi sıfır sayılır");
+assert(tiltDegrees({ beta: 5, gamma: 12 }, 0) === 12 && tiltDegrees({ beta: 5, gamma: 12 }, 90) === 5, "dikey gamma, yatay beta");
+assert(tiltDegrees({ beta: 5, gamma: 12 }, 180) === -12 && tiltDegrees({ beta: 5, gamma: 12 }, 270) === -5, "ters yönler");
+assert(tiltDegrees({ beta: null, gamma: null }, 0) === null, "sensör yoksa null");

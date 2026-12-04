@@ -8,6 +8,7 @@ import {
   type BuyerNegoState,
   type NegoResult,
 } from "../game/negotiation";
+import { PriceNudges } from "./PriceNudges";
 import { ChatBox, Modal, MoneyInput } from "./ui";
 import { chance } from "../game/rng";
 import { sfx } from "../game/sound";
@@ -251,6 +252,7 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
               {fmtMoney(nego.lastOffer)} teklifini kabul et
             </button>
           </div>
+          <PriceNudges value={price} onChange={setPrice} />
           {car.hiddenFaults.length > 0 && (
             <div style={{ fontSize: 12.5, color: "var(--accent2)", marginTop: 8 }}>
               🤫 Bu araçta sizin de yeni öğrendiğiniz gizli sorun(lar) olabilir... Satarsanız müşteri

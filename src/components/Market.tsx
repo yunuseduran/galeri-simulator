@@ -20,6 +20,7 @@ import {
   type SellerNegoState,
 } from "../game/negotiation";
 import { CarSpecs } from "./CarSpecs";
+import { PriceNudges } from "./PriceNudges";
 import { ChatBox, MoneyInput } from "./ui";
 import { TestDrive3D } from "./TestDrive3D";
 import { sfx } from "../game/sound";
@@ -359,23 +360,26 @@ function ListingDetail({ listing, onClose }: { listing: Listing; onClose: () => 
               </ChatBox>
 
               {agreed === null ? (
-                <div className="row">
-                  <MoneyInput value={offer} onChange={setOffer} style={{ width: 160 }} onEnter={makeOffer} ariaLabel="Teklifiniz" />
-                  <button className="primary" onClick={makeOffer} disabled={offer <= 0}>
-                    Teklif Ver
-                  </button>
-                  <button
-                    className="success"
-                    disabled={state.money < nego.lastCounter || slotFull}
-                    onClick={() => {
-                      sfx.cash();
-                      setAgreed(nego.lastCounter);
-                      setChat((c) => [...c, { who: "me", text: `Tamam, ${fmtMoney(nego.lastCounter)} olsun.` }]);
-                    }}
-                  >
-                    {fmtMoney(nego.lastCounter)} kabul et
-                  </button>
-                </div>
+                <>
+                  <div className="row">
+                    <MoneyInput value={offer} onChange={setOffer} style={{ width: 160 }} onEnter={makeOffer} ariaLabel="Teklifiniz" />
+                    <button className="primary" onClick={makeOffer} disabled={offer <= 0}>
+                      Teklif Ver
+                    </button>
+                    <button
+                      className="success"
+                      disabled={state.money < nego.lastCounter || slotFull}
+                      onClick={() => {
+                        sfx.cash();
+                        setAgreed(nego.lastCounter);
+                        setChat((c) => [...c, { who: "me", text: `Tamam, ${fmtMoney(nego.lastCounter)} olsun.` }]);
+                      }}
+                    >
+                      {fmtMoney(nego.lastCounter)} kabul et
+                    </button>
+                  </div>
+                  <PriceNudges value={offer} onChange={setOffer} />
+                </>
               ) : (
                 <div className="card" style={{ borderColor: "var(--green)", marginTop: 8 }}>
                   <strong style={{ color: "var(--green)" }}>

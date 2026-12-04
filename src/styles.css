@@ -1555,3 +1555,29 @@ table.city-table th {
   font-size: 12px;
   text-transform: uppercase;
 }
+
+/* ---- Pazarlık yüzde tuşları ---- */
+.nudges {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  max-width: 420px;
+}
+.nudge-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+.nudges button {
+  min-height: 38px;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.nudges button.minus {
+  color: var(--red);
+}
+.nudges button.plus {
+  color: var(--green);
+}
