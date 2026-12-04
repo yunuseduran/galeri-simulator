@@ -4,7 +4,7 @@
 import { applyAction, newGameState, MIN_PER_CITY, senetPlan } from "../src/game/state";
 import { CITIES } from "../src/data/cities";
 import { generateListing } from "../src/game/carFactory";
-import type { Customer, GameState, OwnedCar } from "../src/types";
+import type { Customer, GameState, LegalCase, OwnedCar } from "../src/types";
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) {
@@ -24,6 +24,13 @@ for (let i = 0; i < 8; i++) sd = applyAction(sd, { type: "END_DAY" });
 const c2 = new Map<number, number>();
 for (const l of sd.listings) c2.set(l.cityPlate, (c2.get(l.cityPlate) ?? 0) + 1);
 assert(CITIES.every((c) => (c2.get(c.plate) ?? 0) >= MIN_PER_CITY), "8 gün sonra da her ilde ≥5 ilan");
+
+/** 3 dava dosyası doluyken eski kısa yol (3 gün süre, anında tazminat, 3 gecikmede batık) işler */
+function fillCases(s: GameState): GameState {
+  const dummy = (i: number) => ({ id: "d" + i, kind: "arac", sub: "haciz", carId: "yok" + i, carLabel: "x", templateId: "t", vars: {}, openingText: "", openedDay: s.day, hearingDay: s.day + 999 + i, postponed: false, evidence: {}, strength: 30, baseAmount: 0, status: "acik" }) as LegalCase;
+  s.cases = [dummy(1), dummy(2), dummy(3)];
+  return s;
+}
 
 // ---- Senetli satış ----
 function withCar(base: GameState, legal?: OwnedCar["legal"]): { s: GameState; cust: Customer } {
@@ -60,6 +67,7 @@ function withCar(base: GameState, legal?: OwnedCar["legal"]): { s: GameState; cu
   // Riski %100'e yakın: gecikme + zarar
   const s2 = JSON.parse(JSON.stringify(s1)) as GameState;
   s2.notes[0].risk = 1;
+  fillCases(s2);
   let bad = s2;
   // Rastgele %10 ödeme şansı seriyi bozabilir; batığa dönene kadar (en çok 400 gün) ilerle
   for (let i = 0; i < 400 && bad.notes[0]?.status !== "zarar"; i++) bad = applyAction(bad, { type: "END_DAY" });
@@ -100,6 +108,7 @@ function withCar(base: GameState, legal?: OwnedCar["legal"]): { s: GameState; cu
 
   // Hacizli aracı müşteriye satınca dava
   const { s: sl, cust } = withCar(s0, "rehin");
+  fillCases(sl);
   const sold = applyAction(sl, { type: "CUSTOMER_DEAL", customerId: cust.id, price: 700000 });
   assert(sold.log.some((e) => e.text.includes("dava açtı")), "hukuki sorunlu araç satılınca alıcı dava açtı");
   assert(sold.money < sl.money + 700000, "tazminat ödendi");

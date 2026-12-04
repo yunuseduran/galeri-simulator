@@ -6,6 +6,7 @@ import type {
   Difficulty,
   GameState,
   Listing,
+  LegalCase,
   LogEntry,
   OwnedCar,
   PartKey,
@@ -44,6 +45,22 @@ import {
   stepExchange,
 } from "./exchange";
 import { carValue } from "./valuation";
+import {
+  canOpenCase,
+  collectEvidence,
+  evidenceOptions,
+  hasCase,
+  hasLawyer,
+  hearingChoices,
+  legalCost,
+  newCarCase,
+  newCustomerCase,
+  newNoteCase,
+  resolveHearing,
+  settleCost,
+  settlementAmount,
+} from "./cases";
+import type { HearingResult } from "./cases";
 import { chance, randInt, roundMoney, uid } from "./rng";
 import { currentUser, saveKeyFor } from "./auth";
 import { isCloudReloading, queueSave } from "./cloud";
@@ -108,6 +125,9 @@ export type Action =
   | { type: "LEGAL_SUE"; carId: string }
   | { type: "SENET_NOTICE"; noteId: string }
   | { type: "SENET_SUE"; noteId: string }
+  | { type: "CASE_EVIDENCE"; caseId: string; evidenceId: string }
+  | { type: "CASE_HEARING"; caseId: string; choice: "itiraz" | "uzlas" | "ertele" }
+  | { type: "CASE_SETTLE_EARLY"; caseId: string }
   | { type: "START_RENT"; carId: string; days: 10 | 20 | 30 }
   | { type: "EX_BUY"; key: string; amount: number }
   | { type: "EX_SELL"; key: string; fraction: number }
@@ -166,19 +186,11 @@ export function senetPlan(price: number, count: 4 | 8 | 12) {
 
 const SENET_RISK: Record<string, number> = { normal: 0.12, siki: 0.08, acele: 0.25, titiz: 0.05 };
 
-export function hasLawyer(s: GameState): boolean {
-  return s.staff.some((st) => st.role === "avukat");
-}
+export { hasLawyer, legalCost, settleCost, hasCase };
 export const LEGAL_CHECK_COST = 2500;
 export const LEGAL_SUE_COST = 15000;
 export const SENET_NOTICE_COST = 2000;
 export const SENET_SUE_COST = 8000;
-export function legalCost(s: GameState, base: number): number {
-  return hasLawyer(s) ? Math.round(base / 2) : base;
-}
-export function settleCost(s: GameState, o: OwnedCar): number {
-  return roundMoney(carValue(o.car, s.marketModifiers, s.day) * (hasLawyer(s) ? 0.08 : 0.12), 1000);
-}
 export function rentDailyRate(s: GameState, o: OwnedCar): number {
   return roundMoney(carValue(o.car, s.marketModifiers, s.day) * 0.0034, 100);
 }
@@ -293,6 +305,63 @@ const emptyState: GameState = {
 
 function log(s: GameState, e: Omit<LogEntry, "day">): void {
   s.log = [{ day: s.day, ...e }, ...s.log].slice(0, 200);
+}
+
+/** Aracı icra yoluyla envanterden çıkarır (maliyet zarar yazılır) */
+function seizeCar(s: GameState, carId: string): OwnedCar | undefined {
+  const o = s.inventory.find((x) => x.car.id === carId);
+  if (!o) return undefined;
+  s.inventory = s.inventory.filter((x) => x.car.id !== carId);
+  s.jobs = s.jobs.filter((j) => j.carId !== carId);
+  s.customers = s.customers.filter((x) => x.carId !== carId);
+  s.stats.totalProfit -= o.totalSpent;
+  return o;
+}
+
+/** Dava dosyasını sonuçlandırır: para, itibar, araç ve senet etkileri tek yerde */
+function closeCase(s: GameState, c: LegalCase, r: HearingResult, prefix = ""): void {
+  c.status = r.status;
+  c.outcomeText = prefix + r.text;
+  c.closedDay = s.day;
+  s.reputation = Math.max(0, Math.min(100, s.reputation + r.reputation));
+  if (hasLawyer(s)) s.lawyerXp = (s.lawyerXp ?? 0) + 1;
+  let amount = r.money;
+  if (c.kind === "arac") {
+    if (r.status === "kaybedildi") {
+      const o = seizeCar(s, c.carId ?? "");
+      amount = 0;
+      if (o) c.outcomeText += ` Zarar ${fmtMoney(o.totalSpent)}.`;
+    } else {
+      const o = s.inventory.find((x) => x.car.id === c.carId);
+      s.money += r.money;
+      if (o) {
+        o.totalSpent -= r.money;
+        o.legal = undefined;
+        o.legalDeadline = undefined;
+      }
+    }
+  } else if (c.kind === "senet") {
+    const n = s.notes.find((x) => x.id === c.noteId);
+    if (n) {
+      if (r.status === "kaybedildi") {
+        s.stats.totalProfit -= Math.round(n.remaining * n.principalRatio);
+        n.status = "zarar";
+      } else {
+        s.money += r.money;
+        s.stats.totalProfit += r.money - n.remaining * n.principalRatio;
+        n.remaining = 0;
+        n.status = "tamam";
+      }
+    }
+  } else {
+    s.money += r.money;
+  }
+  if (r.status === "kazanildi") addXp(s, 30);
+  log(s, {
+    text: `⚖️ ${c.carLabel}: ${c.outcomeText}`,
+    amount: amount !== 0 ? amount : undefined,
+    kind: r.status === "kaybedildi" ? "uyari" : amount > 0 ? "gelir" : amount < 0 ? "gider" : "info",
+  });
 }
 
 function clone<T>(o: T): T {
@@ -433,9 +502,18 @@ function reducer(state: GameState, action: Action): GameState {
         askingPrice: roundMoney(carValue({ ...l.car, hiddenFaults: [] }, s.marketModifiers, s.day) * 1.08, 5000),
         inTransitUntilDay: !selfDrive && km > 250 ? s.day + 1 : undefined,
         legal: l.legal,
-        legalDeadline: l.legal ? s.day + 3 : undefined,
+        legalDeadline: l.legal && !canOpenCase(s) ? s.day + 3 : undefined,
       };
-      if (l.legal) {
+      if (l.legal && owned.legalDeadline === undefined) {
+        s.inventory.push(owned);
+        const c = newCarCase(s, l.car.id, Math.random);
+        s.inventory.pop();
+        s.cases.push(c);
+        log(s, {
+          text: `⚖️ ${l.car.brand} ${l.car.model} için tebligat geldi: ${LEGAL_LABELS[l.legal]}! Dava dosyası açıldı, duruşma ${c.hearingDay - s.day} gün sonra. Avukat sekmesinden delil topla.`,
+          kind: "uyari",
+        });
+      } else if (l.legal) {
         log(s, {
           text: `⚠️ ${l.car.brand} ${l.car.model} için tebligat geldi: ${LEGAL_LABELS[l.legal]}! 3 gün içinde Avukat sekmesinden çözmezseniz araç icradan alınır.`,
           kind: "uyari",
@@ -541,6 +619,7 @@ function reducer(state: GameState, action: Action): GameState {
       const o = s.inventory[oi];
 
       if (o.rental && o.rental.untilDay > s.day) return state; // kiradaki araç satılamaz
+      if (hasCase(s, { carId: o.car.id })) return state; // davası süren araç satılamaz
 
       // Taksitli satış: peşinat bugün, kalanı haftalık senetlerle (vade farkıyla)
       let cashNow = action.price;
@@ -586,8 +665,17 @@ function reducer(state: GameState, action: Action): GameState {
         kind: "gelir",
       });
 
-      // Hukuki sorunlu araç satıldıysa alıcı dava açar
-      if (o.legal) {
+      // Hukuki sorunlu araç satıldıysa alıcı dava açar: yer varsa 1-3 gün sonra dosya, yoksa anında tazminat
+      if (o.legal && canOpenCase(s)) {
+        const base = Math.round((action.price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
+        const label = `${o.car.year} ${o.car.brand} ${o.car.model}`;
+        s.cases.push(newCustomerCase(s, label, c.name, base, s.day + randInt(1, 3), Math.random, o.legal));
+        s.reputation = Math.max(0, s.reputation - 8);
+        log(s, {
+          text: `⚖️ ${c.name}, araçtaki ${LEGAL_LABELS[o.legal].toLowerCase()} sorununu öğrendi ve avukatına gitti. Birkaç gün içinde dava açması bekleniyor. İtibar -8`,
+          kind: "uyari",
+        });
+      } else if (o.legal) {
         const penalty = Math.round((action.price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
         s.money -= penalty;
         s.reputation = Math.max(0, s.reputation - 8);
@@ -641,6 +729,7 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const o = s.inventory.find((x) => x.car.id === action.carId);
       if (!o || !o.legal) return state;
+      if (hasCase(s, { carId: o.car.id })) return state;
       const cost = settleCost(s, o);
       if (s.money < cost) return state;
       s.money -= cost;
@@ -660,7 +749,7 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const o = s.inventory.find((x) => x.car.id === action.carId);
       const fee = legalCost(s, LEGAL_SUE_COST);
-      if (!o || !o.legal || s.money < fee) return state;
+      if (!o || !o.legal || s.money < fee || hasCase(s, { carId: o.car.id })) return state;
       s.money -= fee;
       o.totalSpent += fee;
       if (chance(hasLawyer(s) ? 0.85 : 0.65)) {
@@ -686,7 +775,7 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const n = s.notes.find((x) => x.id === action.noteId);
       const fee = legalCost(s, SENET_NOTICE_COST);
-      if (!n || n.status !== "gecikmis" || s.money < fee) return state;
+      if (!n || n.status !== "gecikmis" || s.money < fee || hasCase(s, { noteId: n.id })) return state;
       s.money -= fee;
       if (chance(hasLawyer(s) ? 0.85 : 0.65)) {
         const amt = Math.min(n.installment, n.remaining);
@@ -712,7 +801,7 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const n = s.notes.find((x) => x.id === action.noteId);
       const fee = legalCost(s, SENET_SUE_COST);
-      if (!n || (n.status !== "gecikmis" && n.status !== "aktif") || s.money < fee) return state;
+      if (!n || n.status !== "gecikmis" || s.money < fee || hasCase(s, { noteId: n.id })) return state;
       s.money -= fee;
       if (chance(hasLawyer(s) ? 0.9 : 0.7)) {
         const got = Math.round(n.remaining * 0.9);
@@ -799,6 +888,66 @@ function reducer(state: GameState, action: Action): GameState {
       });
       addXp(s, 3 + Math.max(0, Math.floor(pnl / 20000)));
       checkMilestones(s);
+      return s;
+    }
+
+    case "CASE_EVIDENCE": {
+      const c = state.cases.find((x) => x.id === action.caseId);
+      if (!c || c.status !== "acik" || state.day < c.openedDay) return state;
+      const opt = evidenceOptions(state, c).find((o) => o.id === action.evidenceId);
+      if (!opt || !opt.available) return state;
+      const s = clone(state);
+      const r = collectEvidence(s, c, action.evidenceId, Math.random);
+      s.money -= r.cost;
+      s.hour = Math.min(24, s.hour + r.hours);
+      const o = c.carId ? s.inventory.find((x) => x.car.id === c.carId) : undefined;
+      if (o) o.totalSpent += r.cost;
+      s.cases = s.cases.map((x) => (x.id === c.id ? r.case : x));
+      const icon = r.result === "iyi" ? "✅" : r.result === "ters" ? "❌" : "➖";
+      log(s, { text: `🗂️ ${c.carLabel} dosyası — ${opt.label}: ${icon} ${r.text}`, amount: r.cost > 0 ? -r.cost : undefined, kind: r.result === "ters" ? "uyari" : "info" });
+      // İhtarname işe yararsa borçlu gecikmiş taksiti öder
+      if (c.kind === "senet" && action.evidenceId === "ihtar" && r.result === "iyi") {
+        const n = s.notes.find((x) => x.id === c.noteId);
+        if (n && n.remaining > 0) {
+          const amt = Math.min(n.installment, n.remaining);
+          n.remaining -= amt;
+          n.paidCount++;
+          s.money += amt;
+          s.stats.totalProfit += amt * (1 - n.principalRatio);
+          log(s, { text: `📨 ${n.buyerName} gecikmiş taksiti ödedi: ${fmtMoney(amt)}.`, amount: amt, kind: "gelir" });
+          if (n.remaining <= 0) closeCase(s, s.cases.find((x) => x.id === c.id)!, { status: "kazanildi", money: 0, reputation: 0, text: `${n.buyerName} borcunun tamamını ödedi; dosya kapandı.` });
+        }
+      }
+      return s;
+    }
+
+    case "CASE_HEARING": {
+      const c = state.cases.find((x) => x.id === action.caseId);
+      if (!c || c.status !== "acik" || state.day < c.hearingDay) return state;
+      const choice = hearingChoices(c, state.day).find((x) => x.id === action.choice);
+      if (!choice || !choice.available) return state;
+      const s = clone(state);
+      const sc = s.cases.find((x) => x.id === c.id)!;
+      if (action.choice === "ertele") {
+        sc.postponed = true;
+        sc.hearingDay = s.day + 2;
+        log(s, { text: `⏳ ${c.carLabel} duruşması ertelendi. Yeni duruşma ${sc.hearingDay - s.day} gün sonra.`, kind: "info" });
+        return s;
+      }
+      const r = resolveHearing(s, sc, action.choice, Math.random);
+      if (r.money < 0 && s.money < -r.money && action.choice === "uzlas") return state;
+      closeCase(s, sc, r);
+      return s;
+    }
+
+    case "CASE_SETTLE_EARLY": {
+      const c = state.cases.find((x) => x.id === action.caseId);
+      if (!c || c.status !== "acik" || state.day < c.openedDay) return state;
+      const s = clone(state);
+      const sc = s.cases.find((x) => x.id === c.id)!;
+      const r = resolveHearing(s, sc, "uzlas", Math.random);
+      if (r.money < 0 && s.money < -r.money) return state;
+      closeCase(s, sc, r);
       return s;
     }
 
@@ -1073,12 +1222,20 @@ function reducer(state: GameState, action: Action): GameState {
       // Senet taksitleri
       for (const n of s.notes) {
         if ((n.status !== "aktif" && n.status !== "gecikmis") || n.nextDueDay > s.day) continue;
+        if (hasCase(s, { noteId: n.id })) continue; // dosyası açık senette takvim donar
         const pDefault = Math.min(0.9, n.risk * (1 + n.missed) * (hasLawyer(s) ? 0.7 : 1));
         if (chance(pDefault)) {
           n.missed++;
           n.status = "gecikmis";
           n.nextDueDay = s.day + 7;
-          if (n.missed >= 3) {
+          if (canOpenCase(s)) {
+            const nc = newNoteCase(s, n.id, Math.random);
+            s.cases.push(nc);
+            log(s, {
+              text: `⏰ ${n.buyerName} taksiti ödemedi (${n.carLabel}). Senet için dava dosyası açıldı; duruşma ${nc.hearingDay - s.day} gün sonra.`,
+              kind: "uyari",
+            });
+          } else if (n.missed >= 3) {
             const loss = Math.round(n.remaining * n.principalRatio);
             n.status = "zarar";
             s.stats.totalProfit -= loss;
@@ -1114,17 +1271,33 @@ function reducer(state: GameState, action: Action): GameState {
       // Hukuki sorunlu araçlar: tebligat süresi dolduysa icradan alınır
       for (const o of [...s.inventory]) {
         if (o.legal && o.legalDeadline !== undefined && o.legalDeadline <= s.day) {
-          s.inventory = s.inventory.filter((x) => x.car.id !== o.car.id);
-          s.jobs = s.jobs.filter((j) => j.carId !== o.car.id);
-          s.customers = s.customers.filter((x) => x.carId !== o.car.id);
+          seizeCar(s, o.car.id);
           s.reputation = Math.max(0, s.reputation - 3);
-          s.stats.totalProfit -= o.totalSpent;
           log(s, {
             text: `🚨 İCRA! ${o.car.year} ${o.car.brand} ${o.car.model} (${LEGAL_LABELS[o.legal].toLowerCase()}) süresinde çözülmediği için elinizden alındı. Zarar ${fmtMoney(o.totalSpent)}. İtibar -3`,
             kind: "uyari",
           });
         }
       }
+
+      // Dava dosyaları: kaçırılan duruşma gıyabi kayıp, yeni açılan müşteri davaları, duruşma uyarıları
+      for (const c of s.cases) {
+        if (c.status !== "acik") continue;
+        if (c.hearingDay < s.day) {
+          const r = resolveHearing(s, { ...c, strength: 0 }, "itiraz", () => 0.999999);
+          closeCase(s, c, r, "Duruşmaya gitmedin; gıyabında karar verildi. ");
+          continue;
+        }
+        if (c.kind === "musteri" && c.openedDay === s.day) {
+          log(s, { text: `⚖️ ${c.customerName}, ${c.carLabel} yüzünden dava açtı! Duruşma ${c.hearingDay - s.day} gün sonra.`, kind: "uyari" });
+        }
+        if (c.openedDay <= s.day && c.hearingDay === s.day) {
+          log(s, { text: `🏛️ Bugün duruşma var: ${c.carLabel}. Gün bitmeden Avukat sekmesinden duruşmaya gir, yoksa gıyabında kaybedersin.`, kind: "uyari" });
+        } else if (c.openedDay <= s.day && c.hearingDay === s.day + 1) {
+          log(s, { text: `🏛️ Yarın duruşma var: ${c.carLabel}. Delillerini bugün topla.`, kind: "uyari" });
+        }
+      }
+      s.cases = s.cases.filter((c) => c.status === "acik" || (c.closedDay ?? s.day) > s.day - 30);
 
       // Borsa / kripto / döviz günlük hareketi + ihracat talepleri
       for (const t of stepExchange(s.exchange)) log(s, { text: t, kind: "olay" });
@@ -1309,6 +1482,20 @@ export function migrateSave(parsed: GameState): GameState | null {
       parsed.facilities = { showroom, atolye: 1 };
     }
     parsed.notes = parsed.notes ?? [];
+    parsed.cases = parsed.cases ?? [];
+    parsed.lawyerXp = parsed.lawyerXp ?? 0;
+    // Eski kayıt: süresi işleyen hukuki araçlar ve geciken senetler (yer oldukça) dava dosyasına dönüşür
+    for (const o of parsed.inventory) {
+      if (o.legal && o.legalDeadline !== undefined && !hasCase(parsed, { carId: o.car.id }) && canOpenCase(parsed)) {
+        parsed.cases.push(newCarCase(parsed, o.car.id, Math.random));
+        o.legalDeadline = undefined;
+      }
+    }
+    for (const n of parsed.notes) {
+      if (n.status === "gecikmis" && !hasCase(parsed, { noteId: n.id }) && canOpenCase(parsed)) {
+        parsed.cases.push(newNoteCase(parsed, n.id, Math.random));
+      }
+    }
     parsed.exchange = ensureExchange(parsed.exchange);
     parsed.exports = parsed.exports ?? [];
     refreshExportOffers(parsed);

@@ -41,6 +41,11 @@ export function openCases(s: GameState): LegalCase[] {
   return (s.cases ?? []).filter((c) => c.status === "acik");
 }
 
+/** Araç ya da senet için açık dosya var mı */
+export function hasCase(s: GameState, ref: { carId?: string; noteId?: string }): boolean {
+  return openCases(s).some((c) => (ref.carId !== undefined && c.carId === ref.carId) || (ref.noteId !== undefined && c.noteId === ref.noteId));
+}
+
 export function canOpenCase(s: GameState): boolean {
   return openCases(s).length < MAX_OPEN_CASES;
 }
