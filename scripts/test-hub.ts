@@ -8,6 +8,7 @@ import { facilitySignature } from "../src/components/hub3d/buildings";
 import { labelText } from "../src/components/hub3d/labels";
 import { fitInside, scatter } from "../src/components/hub3d/props";
 import { newGameState } from "../src/game/state";
+import { compactMoney } from "../src/components/compactMoney";
 import { makeCar, makePerson } from "../src/components/hub3d/fallbacks";
 import { fitModel, loadModels, MODEL_FILES } from "../src/components/hub3d/models";
 import { createLighting, markShadows } from "../src/components/hub3d/environment";
@@ -48,11 +49,17 @@ const run = (ms: number, n: number) => {
   return q;
 };
 assert(run(16, 600) === 0, "hızlı cihazda kalite düşmez");
-assert(run(50, 120) === 1, "yavaşsa bir kademe düşer");
-assert(run(50, 120) === 2, "sonra ikinci kademe");
+g.reset();
+assert(run(100, 60) === 0 && run(16, 360) === 0, "sıfırlamadan sonraki ilk 60 kare sayılmaz");
+g.reset();
+run(16, 60);
+assert(run(50, 120) === 0, "tek yavaş pencere kaliteyi düşürmez");
+assert(run(16, 120) === 0 && run(50, 120) === 0, "aralıklı takılma birikmez");
+assert(run(50, 120) === 1, "art arda iki yavaş pencere bir kademe düşürür");
+assert(run(50, 240) === 2, "sonra ikinci kademe");
 assert(run(16, 600) === 2, "geri çıkmaz");
 const h = createQualityGovernor();
-for (let i = 0; i < 500; i++) h.sample(1000);
+for (let i = 0; i < 800; i++) h.sample(1000);
 assert(h.sample(16) === 0, "arka plandan dönüş kaliteyi düşürmez");
 
 // ---- ışık ve gölge ----
@@ -174,6 +181,32 @@ async function loaderTests() {
   assert(partial.clone("car-sedan") === null && partial.clone("car-suv") !== null, "tek bozuk model yalnızca kendini düşürür");
   assert(makeCar(partial, 0).children.length > 0, "bozuk modelin yerine basit şekil");
   partial.dispose();
+
+  // doku ve malzeme paylaşımı, tek parça arabalar
+  const part = (x: number) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: new THREE.Texture() }));
+    m.position.x = x;
+    return m;
+  };
+  const shared = await loadModels(() => Promise.resolve(new THREE.Group().add(part(0), part(3))));
+  const meshes = (key: Parameters<typeof shared.clone>[0]) => {
+    const out: THREE.Mesh[] = [];
+    shared.clone(key)!.traverse((o) => (o as THREE.Mesh).isMesh && out.push(o as THREE.Mesh));
+    return out;
+  };
+  const matOf = (key: Parameters<typeof shared.clone>[0]) => meshes(key)[0].material as THREE.MeshLambertMaterial;
+  assert(matOf("shop-small").isMeshLambertMaterial, "modeller hafif malzemeyle çizilir");
+  assert(matOf("shop-small") === matOf("office") && matOf("shop-small").map === matOf("law").map, "aynı paket tek doku ve malzeme kullanır");
+  assert(matOf("shop-small").map !== matOf("garage").map, "farklı paketin dokusu ayrı");
+  const carMeshes = meshes("car-sedan");
+  const carBox = new THREE.Box3().setFromObject(shared.clone("car-sedan")!);
+  assert(carMeshes.length === 1 && Math.abs(carBox.min.x + 0.5) < 1e-6 && Math.abs(carBox.max.x - 3.5) < 1e-6, "araba tek parçaya birleşir, ölçüsü korunur");
+  assert(meshes("shop-small").length === 2, "binalar birleştirilmez");
+  shared.dispose();
+
+  assert(compactMoney(1500000) === "1.500.000 ₺", "10 milyonun altı tam yazılır");
+  assert(compactMoney(12540000) === "12,5 Mn ₺" && compactMoney(3600000000000) === "3,6 Tn ₺", "büyük para kısaltılır");
+  assert(compactMoney(2400000000) === "2,4 Mr ₺" && compactMoney(-15000000) === "-15 Mn ₺", "milyar ve eksi");
   console.warn = warn;
 }
 void loaderTests();

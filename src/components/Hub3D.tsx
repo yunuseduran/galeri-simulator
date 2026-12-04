@@ -8,7 +8,7 @@ import { createActors } from "./hub3d/actors";
 import { createFacilities } from "./hub3d/buildings";
 import { createLandmarks } from "./hub3d/landmarks";
 import { cameraPreset } from "./hub3d/camera";
-import { createEnvironment, markShadows } from "./hub3d/environment";
+import { createEnvironment } from "./hub3d/environment";
 import { attachInput } from "./hub3d/input";
 import type { Clickable, FlyTarget, PanelKey } from "./hub3d/layout";
 import { loadModels, type ModelLibrary } from "./hub3d/models";
@@ -132,6 +132,8 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       onOpenRef.current(hit.panel, hit.facility);
     });
 
+    const governor = createQualityGovernor();
+
     // modeller gelince basit şekillerin yerini alır
     let disposed = false;
     let models: ModelLibrary | null = null;
@@ -143,13 +145,13 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       landmarks.setModels(lib);
       actors.setModels(lib);
       setLoading(false);
+      governor.reset(); // yükleme kareleri ölçüme girmez
       renderer.render(scene, camera);
     });
 
     // ---- döngü ----
     const clock = new THREE.Clock();
     let statMs = 16;
-    const governor = createQualityGovernor();
     let quality: Quality = 0;
 
     function applyQuality(q: Quality) {
@@ -174,8 +176,12 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       const g = gameRef.current;
       // saat her karede tüketilir: durup devam edince sahne sıçramaz
       if (!shouldRender({ panelOpen: pausedRef.current, flying: tween !== null, hidden: document.hidden })) return;
-      const nextQuality = governor.sample(raw * 1000);
-      if (nextQuality !== quality) applyQuality(nextQuality);
+      // ekran açılırken oluşan takılma ekran kartının yavaşlığı sayılmaz
+      if (pausedRef.current) governor.reset();
+      else {
+        const nextQuality = governor.sample(raw * 1000);
+        if (nextQuality !== quality) applyQuality(nextQuality);
+      }
 
       facilities.update(dt);
       environment.update(g.hour, dt, facilities.windowMats);

@@ -5,6 +5,7 @@ import { currentUser, logout } from "../game/auth";
 import { titleFor, xpNeeded } from "../game/career";
 import { travelCostMultiplier } from "../game/facilities";
 import { isMuted, setMuted, sfx } from "../game/sound";
+import { compactMoney } from "./compactMoney";
 import { Modal } from "./ui";
 import { TurkeyMap } from "./TurkeyMap";
 import { Settings } from "./Settings";
@@ -75,7 +76,8 @@ export function TopBar() {
             }
             style={state.money < 0 ? { color: "var(--red)" } : undefined}
           >
-            {fmtMoney(moneyFx.display)}
+            <span className="hide-m">{fmtMoney(moneyFx.display)}</span>
+            <span className="only-m">{compactMoney(moneyFx.display)}</span>
           </span>
           {moneyFx.deltas.map((d) => (
             <span key={d.id} className={`fly-delta ${d.amount >= 0 ? "pos" : "neg"}`}>
@@ -87,13 +89,17 @@ export function TopBar() {
         <div className="stat">
           <span className="label">Gün</span>
           <span className="value">
-            {state.day}. gün — {String(state.hour).padStart(2, "0")}:00
+            {state.day}
+            <span className="hide-m">. gün — </span>
+            <span className="only-m"> · </span>
+            {String(state.hour).padStart(2, "0")}:00
           </span>
         </div>
         <div className="stat">
           <span className="label">İtibar</span>
           <span className="value">
-            {repEmoji} {state.reputation}/100
+            {repEmoji} {state.reputation}
+            <span className="hide-m">/100</span>
           </span>
         </div>
         <div className="stat hide-m" title={`"${titleFor(state.level)}" — ${state.xp}/${xpNeeded(state.level)} XP`}>
@@ -161,7 +167,7 @@ export function TopBar() {
         </button>
         <button className="hide-m" onClick={() => setTravelOpen(true)}>🗺️ Seyahat</button>
         <button className="primary" onClick={() => setConfirmEnd(true)}>
-          🌙 Günü Bitir
+          🌙 <span className="hide-xs">Günü </span>Bitir
         </button>
         <button
           className="hide-m"

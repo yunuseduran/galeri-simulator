@@ -1075,6 +1075,9 @@ select:focus {
 .hud-top .topbar button.show-m {
   display: none;
 }
+.hud-top .only-m {
+  display: none;
+}
 .menu-list {
   display: grid;
   gap: 8px;
@@ -1198,6 +1201,17 @@ select:focus {
   background: rgba(15, 20, 32, 0.85);
   font-size: 13px;
   pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .hud-top .only-m {
+    display: inline;
+  }
+}
+@media (max-width: 380px) {
+  .hud-top .hide-xs {
+    display: none;
+  }
 }
 
 /* ---- Onboarding turu ---- */

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 // Hazır CC0 modeller (public/models, kaynak: LICENSES.md)
@@ -69,6 +70,76 @@ function gltfLoad(): (url: string) => Promise<THREE.Object3D> {
   };
 }
 
+function meshesOf(root: THREE.Object3D): THREE.Mesh[] {
+  const out: THREE.Mesh[] = [];
+  root.traverse((o) => (o as THREE.Mesh).isMesh && out.push(o as THREE.Mesh));
+  return out;
+}
+
+/**
+ * Her GLB paletin kendi kopyasını taşır ve ağır (PBR) malzemeyle gelir.
+ * Paket başına tek doku ve tek hafif malzemeye indirilir.
+ */
+function shareMaterials(originals: Map<ModelKey, THREE.Object3D>) {
+  const textures = new Map<string, THREE.Texture>();
+  const materials = new Map<string, THREE.MeshLambertMaterial>();
+  const dropped = new Set<THREE.Material | THREE.Texture>();
+  for (const key of Object.keys(MODEL_FILES) as ModelKey[]) {
+    const root = originals.get(key);
+    if (!root) continue;
+    const kit = MODEL_FILES[key].split("/")[0];
+    const convert = (source: THREE.Material): THREE.Material => {
+      const m = source as THREE.MeshStandardMaterial;
+      let map = m.map ?? null;
+      if (map) {
+        const first = textures.get(kit);
+        if (!first) textures.set(kit, map);
+        else if (first !== map) {
+          dropped.add(map);
+          map = first;
+        }
+      }
+      const id = [kit, !!map, m.color?.getHexString(), m.transparent, m.opacity, m.side, m.vertexColors].join("|");
+      let shared = materials.get(id);
+      if (!shared) {
+        shared = new THREE.MeshLambertMaterial({
+          map,
+          color: m.color?.clone() ?? 0xffffff,
+          transparent: m.transparent,
+          opacity: m.opacity,
+          side: m.side,
+          vertexColors: m.vertexColors,
+        });
+        materials.set(id, shared);
+      }
+      dropped.add(source);
+      return shared;
+    };
+    for (const mesh of meshesOf(root)) {
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(convert) : convert(mesh.material);
+    }
+  }
+  for (const d of dropped) d.dispose();
+}
+
+/** Arabanın gövde ve tekerlekleri hiç ayrı oynamaz: tek parça = tek çizim çağrısı */
+function mergeParts(root: THREE.Object3D): THREE.Object3D {
+  const meshes = meshesOf(root);
+  const material = meshes[0]?.material;
+  if (meshes.length < 2 || meshes.some((m) => m.material !== material || (m as THREE.SkinnedMesh).isSkinnedMesh)) return root;
+  root.updateMatrixWorld(true);
+  const parts = meshes.map((m) => m.geometry.clone().applyMatrix4(m.matrixWorld));
+  const common = Object.keys(parts[0].attributes).filter((name) => parts.every((p) => p.attributes[name]));
+  for (const p of parts) for (const name of Object.keys(p.attributes)) if (!common.includes(name)) p.deleteAttribute(name);
+  const merged = mergeGeometries(parts);
+  for (const p of parts) p.dispose();
+  if (!merged) return root;
+  for (const m of meshes) m.geometry.dispose();
+  const out = new THREE.Group().add(new THREE.Mesh(merged, material));
+  out.userData.clips = root.userData.clips;
+  return out;
+}
+
 /** Tüm modelleri bir kez yükler. Hiçbir zaman reddetmez; eksikler basit şekille gösterilir. */
 export async function loadModels(load: (url: string) => Promise<THREE.Object3D> = gltfLoad()): Promise<ModelLibrary> {
   const originals = new Map<ModelKey, THREE.Object3D>();
@@ -81,6 +152,8 @@ export async function loadModels(load: (url: string) => Promise<THREE.Object3D> 
       }
     })
   );
+  shareMaterials(originals);
+  for (const [key, root] of originals) if (key.startsWith("car-")) originals.set(key, mergeParts(root));
   return {
     clone(key) {
       const original = originals.get(key);
