@@ -85,7 +85,11 @@ async function fails(fn) {
 }
 
 async function cleanup(c) {
+  // test kullanıcılarının kurduğu ligler (sahibi ya da üyesi kalmayan) da silinir
+  const ids = (await c.query(`select id from auth.users where email like '%@${DOMAIN}'`)).rows.map((r) => r.id);
+  await c.query("delete from private_leagues where owner = any($1)", [ids]);
   await c.query(`delete from auth.users where email like '%@${DOMAIN}'`);
+  await c.query("delete from private_leagues l where not exists (select 1 from league_members m where m.league_id = l.id)");
 }
 
 module.exports = { createSuite, save, connect, addUser, as, fails, cleanup, DOMAIN };
