@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { GameState } from "../types";
 import { isMuted, setMuted, sfx } from "../game/sound";
 import { migrateSave, useGame } from "../game/state";
+import { currentUser } from "../game/auth";
+import { deleteAccount } from "../game/cloud";
 import { Modal } from "./ui";
 
 export const APP_VERSION = "1.0";
@@ -98,6 +100,22 @@ export function Settings({ onClose }: { onClose: () => void }) {
         }}
       >
         🗑️ Oyunu Sıfırla
+      </button>
+      <button
+        className="danger"
+        style={{ marginLeft: 8 }}
+        onClick={async () => {
+          const name = currentUser();
+          const typed = prompt(
+            `Hesabın ve tüm ilerlemen kalıcı olarak silinecek. Onaylamak için kullanıcı adını yaz: ${name}`
+          );
+          if (!name || typed?.trim() !== name) return;
+          const r = await deleteAccount();
+          if (r.ok) window.location.reload();
+          else setMsg({ ok: false, text: r.error });
+        }}
+      >
+        ❌ Hesabı Sil
       </button>
 
       <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14 }}>

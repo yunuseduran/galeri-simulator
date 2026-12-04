@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
 import { fmtMoney, travelCostFor, travelHours, useGame } from "../game/state";
 import { currentUser, logout } from "../game/auth";
+import { useCloudStatus } from "../game/cloud";
 import { titleFor, xpNeeded } from "../game/career";
 import { travelCostMultiplier } from "../game/facilities";
 import { isMuted, setMuted, sfx } from "../game/sound";
@@ -62,6 +63,7 @@ export function TopBar() {
   const repEmoji =
     state.reputation >= 80 ? "🌟" : state.reputation >= 55 ? "🙂" : state.reputation >= 30 ? "😐" : "😠";
   const moneyFx = useMoneyFx(state.money);
+  const cloud = useCloudStatus();
 
   return (
     <>
@@ -79,6 +81,16 @@ export function TopBar() {
             <span className="hide-m">{fmtMoney(moneyFx.display)}</span>
             <span className="only-m">{compactMoney(moneyFx.display)}</span>
           </span>
+          {cloud.status === "offline" && (
+            <span className="cloud-mark" title="Çevrimdışı — bağlanınca kaydedilecek">
+              ☁️✕
+            </span>
+          )}
+          {cloud.status === "flagged" && (
+            <span className="cloud-mark" title={`Kaydın denetimden geçemedi: ${cloud.flagReason ?? ""} — ligde görünmüyorsun`}>
+              ⚠️
+            </span>
+          )}
           {moneyFx.deltas.map((d) => (
             <span key={d.id} className={`fly-delta ${d.amount >= 0 ? "pos" : "neg"}`}>
               {d.amount >= 0 ? "+" : ""}
@@ -197,8 +209,7 @@ export function TopBar() {
           className="hide-m"
           title="Çıkış yap (ilerlemen kayıtlı kalır)"
           onClick={() => {
-            logout();
-            window.location.reload();
+            void logout().then(() => window.location.reload());
           }}
         >
           🚪 Çıkış
@@ -250,8 +261,7 @@ export function TopBar() {
             </button>
             <button
               onClick={() => {
-                logout();
-                window.location.reload();
+                void logout().then(() => window.location.reload());
               }}
             >
               🚪 Çıkış

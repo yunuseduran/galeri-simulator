@@ -1,16 +1,17 @@
 import { useState } from "react";
 import { cityByPlate } from "../data/cities";
 import { playerRank } from "../game/rivals";
-import { getLeaderboard, currentUser } from "../game/auth";
+import { useCloudStatus, useLeague } from "../game/cloud";
 import { titleFor } from "../game/career";
 import { fmtMoney, useGame } from "../game/state";
 import { LeagueScene } from "./scenes/TabScenes";
 
 function PlayersLeague() {
-  const me = currentUser();
-  const rows = getLeaderboard();
-  const started = rows.filter((r) => r.started);
-  const myIndex = started.findIndex((r) => r.username === me);
+  const { rows, me, loading, error } = useLeague();
+  const cloud = useCloudStatus();
+  const myId = me?.userId;
+  // senin sıran: senden fazla kârı olan işaretsiz oyuncu sayısı + 1 (ilk 100'ün dışında da doğru)
+  const myRank = me && !me.flagged ? rows.filter((r) => r.totalProfit > me.totalProfit).length + 1 : null;
   const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`);
 
   return (
@@ -20,31 +21,37 @@ function PlayersLeague() {
           <div>
             <h3 style={{ margin: 0 }}>👥 Oyuncular Ligi</h3>
             <div className="sub" style={{ marginBottom: 0 }}>
-              Bu cihazda kayıtlı tüm galericiler toplam kâra göre sıralanır.
+              Tüm gerçek oyuncular toplam kâra göre sıralanır, liste canlı güncellenir.
             </div>
           </div>
           <div style={{ textAlign: "right" }}>
             <div style={{ fontSize: 12, color: "var(--muted)" }}>SIRANIZ</div>
-            <div
-              className={myIndex === 0 ? "rank-1" : ""}
-              style={{ fontSize: 30, fontWeight: 900 }}
-            >
-              {myIndex < 0 ? "—" : myIndex === 0 ? "🥇 1" : `#${myIndex + 1}`}
-              <span style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}>
-                {" "}
-                / {started.length || 1}
-              </span>
+            <div className={myRank === 1 ? "rank-1" : ""} style={{ fontSize: 30, fontWeight: 900 }}>
+              {myRank === null ? "—" : myRank === 1 ? "🥇 1" : `#${myRank}`}
+              <span style={{ fontSize: 14, color: "var(--muted)", fontWeight: 600 }}> / {rows.length || 1}</span>
             </div>
           </div>
         </div>
       </div>
 
-      {started.length <= 1 ? (
-        <div className="card">
-          <p style={{ margin: 0, color: "var(--muted)" }}>
-            Henüz yarışacak başka oyuncu yok. Aynı tarayıcıda 🚪 Çıkış yapıp yeni bir hesap
-            açarak (ör. arkadaşın) bu ligi doldurabilirsiniz — herkesin ilerlemesi ayrı kaydedilir.
-          </p>
+      {me?.flagged && (
+        <div className="card" style={{ borderColor: "var(--red)", marginBottom: 14 }}>
+          ⚠️ Kaydın denetimden geçemedi{cloud.flagReason ? ` (${cloud.flagReason})` : ""}. Ligde görünmüyorsun;
+          yeni oyun başlatarak tekrar katılabilirsin.
+        </div>
+      )}
+
+      {loading ? (
+        <div className="card" style={{ color: "var(--muted)" }}>
+          Lig yükleniyor…
+        </div>
+      ) : error || cloud.status === "offline" ? (
+        <div className="card" style={{ color: "var(--muted)" }}>
+          ☁️✕ Lig çevrimdışı. İnternete bağlanınca gerçek oyuncuların sıralaması burada görünecek.
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="card" style={{ color: "var(--muted)" }}>
+          Henüz ligde oyuncu yok. İlk satışını yap, listenin başına sen geç!
         </div>
       ) : (
         <div className="card" style={{ padding: 0, overflowX: "auto" }}>
@@ -62,18 +69,18 @@ function PlayersLeague() {
               </tr>
             </thead>
             <tbody>
-              {started.map((r, i) => (
-                <tr key={r.username} className={r.username === me ? "league-row-me" : ""}>
+              {rows.map((r, i) => (
+                <tr key={r.userId} className={r.userId === myId ? "league-row-me" : ""}>
                   <td className={i === 0 ? "rank-1" : ""} style={{ whiteSpace: "nowrap" }}>
                     {medal(i)}
                   </td>
                   <td>
-                    {r.username === me ? "⭐ " : "👤 "}
+                    {r.userId === myId ? "⭐ " : "👤 "}
                     {r.username}
-                    {r.username === me ? " (SİZ)" : ""}
+                    {r.userId === myId ? " (SİZ)" : ""}
                   </td>
-                  <td>{r.galleryName}</td>
-                  <td>{cityByPlate(r.homeCity).name}</td>
+                  <td>{r.galleryName ?? "—"}</td>
+                  <td>{r.homeCity ? cityByPlate(r.homeCity).name : "—"}</td>
                   <td title={titleFor(r.level)}>Lv {r.level}</td>
                   <td>{r.carsSold} araç</td>
                   <td style={{ color: r.totalProfit >= 0 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>

@@ -1813,3 +1813,18 @@ table.city-table th {
     grid-column: 2;
   }
 }
+
+.cloud-mark {
+  margin-left: 6px;
+  font-size: 11px;
+  cursor: help;
+}
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0f1420;
+  color: var(--muted, #9aa4b8);
+  font-size: 15px;
+}

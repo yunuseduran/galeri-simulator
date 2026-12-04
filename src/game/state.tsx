@@ -45,7 +45,8 @@ import {
 } from "./exchange";
 import { carValue } from "./valuation";
 import { chance, randInt, roundMoney, uid } from "./rng";
-import { currentUser, saveKeyFor, upsertProfile } from "./auth";
+import { currentUser, saveKeyFor } from "./auth";
+import { queueSave } from "./cloud";
 
 const SAVE_VERSION = 1;
 
@@ -1333,21 +1334,11 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // depolama dolu olabilir, sessiz geç
       }
-      upsertProfile({
-        username: user,
-        galleryName: state.galleryName,
-        homeCity: state.homeCity,
-        totalProfit: state.stats.totalProfit,
-        carsSold: state.stats.carsSold,
-        reputation: state.reputation,
-        level: state.level,
-        day: state.day,
-        started: true,
-        updatedAt: Date.now(),
-      });
     } else {
       localStorage.removeItem(key);
     }
+    // buluta 3 sn sonra gider; oyun sıfırlandıysa buluttaki kayıt da silinir
+    queueSave(state);
   }, [state]);
 
   return <GameContext.Provider value={{ state, dispatch }}>{children}</GameContext.Provider>;
