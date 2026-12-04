@@ -202,6 +202,7 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
         {fmtMoney(o.totalSpent)}
       </div>
 
+      <div className="nego-layout">
       <ChatBox dep={chat.length + (agreed ?? 0)}>
         {chat.map((b, i) => (
           <div key={i} className={`bubble ${b.who}`}>
@@ -261,6 +262,8 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
           )}
         </>
       )}
+
+      </div>
 
       {done === "sold" && (
         <div className="card" style={{ borderColor: "var(--green)", color: "var(--green)", marginTop: 8 }}>

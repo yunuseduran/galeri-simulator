@@ -350,7 +350,7 @@ function ListingDetail({ listing, onClose }: { listing: Listing; onClose: () => 
           )}
 
           {nego && !dead && (
-            <>
+            <div className="nego-layout">
               <ChatBox dep={chat.length}>
                 {chat.map((b, i) => (
                   <div key={i} className={`bubble ${b.who}`}>
@@ -440,7 +440,7 @@ function ListingDetail({ listing, onClose }: { listing: Listing; onClose: () => 
                   ⚠️ Kasanızda yeterli para yok ({fmtMoney(agreed)} gerekiyor).
                 </div>
               )}
-            </>
+            </div>
           )}
         </>
       )}

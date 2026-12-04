@@ -855,7 +855,7 @@ select:focus {
   padding: 14px 16px 40px;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   .hub-wrap {
     height: 48vh;
   }
@@ -1087,7 +1087,7 @@ select:focus {
 }
 
 /* ---- Mobil tam sürüm: telefon düzeni ---- */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   .hide-m {
     display: none !important;
   }
@@ -1178,7 +1178,7 @@ select:focus {
 }
 
 /* dar telefonda üst bar tek satırda kalsın (genel mobil kurallardan sonra gelmeli) */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   .hud-top .topbar {
     gap: 4px 8px;
   }
@@ -1203,7 +1203,7 @@ select:focus {
   pointer-events: none;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   .hud-top .only-m {
     display: inline;
   }
@@ -1324,13 +1324,13 @@ select:focus {
   line-height: 1.3;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   .hub-hint--top {
     display: none;
   }
   .screen-overlay {
     padding: 4px;
-    padding-top: 150px;
+    padding-top: 60px;
     align-items: stretch;
   }
   .screen-card {
@@ -1420,7 +1420,7 @@ select:focus {
 }
 
 /* ---- Dar ekran (telefon) düzeni ---- */
-@media (max-width: 640px) {
+@media (max-width: 640px), (max-height: 500px) {
   .app {
     padding-top: 8px;
   }
@@ -1729,5 +1729,59 @@ table.city-table th {
   }
   .drive-pedals .pedal-side:first-child {
     flex-direction: column-reverse;
+  }
+}
+
+/* ---- Yatay telefon ---- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screen-overlay {
+    padding: 4px 6px;
+    padding-top: 58px;
+    padding-bottom: 54px;
+    align-items: stretch;
+  }
+  .screen-card {
+    max-height: 100%;
+  }
+  .panel-head {
+    padding: 6px 12px;
+  }
+  .hud-dock--overlay {
+    padding: 3px;
+  }
+  .hud-btn {
+    min-height: 44px;
+    padding: 3px 6px;
+  }
+  .hud-btn .hud-emoji {
+    font-size: 16px;
+  }
+  .tour-card {
+    bottom: calc(max(4px, env(safe-area-inset-bottom)) + 52px);
+    max-height: calc(100% - 120px);
+    overflow-y: auto;
+  }
+  .modal-overlay {
+    align-items: flex-start;
+    padding-top: 8px;
+  }
+  .modal {
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+  }
+  /* pazarlık: solda sohbet, sağda fiyat ve tuşlar */
+  .nego-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 12px;
+    align-items: start;
+  }
+  .nego-layout > :first-child {
+    grid-column: 1;
+    grid-row: 1 / span 12;
+    max-height: 230px;
+  }
+  .nego-layout > :not(:first-child) {
+    grid-column: 2;
   }
 }
