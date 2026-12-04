@@ -55,6 +55,17 @@ export function FxLayer() {
     setToasts((t) => [...t.slice(-3), { id, text, kind }]);
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
   }
+  // başka modüllerden gelen bildirimler (ör. kapışma sonucu)
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ text: string; kind: string }>).detail;
+      if (d?.text) pushToast(d.text, d.kind ?? "olay");
+    };
+    window.addEventListener("galeri-toast", h);
+    return () => window.removeEventListener("galeri-toast", h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   useEffect(() => {
     if (!state.started) {

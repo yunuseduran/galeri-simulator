@@ -20,7 +20,8 @@ import { League } from "./components/League";
 import { Career } from "./components/Career";
 import { Ledger } from "./components/Ledger";
 import { FxLayer } from "./components/Fx";
-import { playerRank } from "./game/rivals";
+import { startDuelWatcher, useMyTrophies } from "./game/compete";
+import { tierOf } from "./game/tiers";
 import { sfx } from "./game/sound";
 
 const PANEL_TITLES: Record<PanelKey, string> = {
@@ -77,6 +78,10 @@ export default function App() {
   const panelRef = useRef<PanelKey | null>(null);
   panelRef.current = panel;
   const [tour, setTour] = useState<number | null>(null);
+  const trophies = useMyTrophies();
+
+  // kapışma sonuçları arka planda izlenir ve bildirilir
+  useEffect(() => (user && state.started ? startDuelWatcher() : undefined), [user, state.started]);
   const tourKey = `galeri-sim-tour-done::${user ?? ""}`;
 
   // Üst bardaki "Turu Başlat" tuşu olay yayar
@@ -155,7 +160,6 @@ export default function App() {
 
   const jobCount = state.jobs.length;
   const customerCount = state.customers.length;
-  const rank = playerRank(state);
 
   /** Önce kamera oraya uçar, sonra ekran açılır (mobil oyun geçişi) */
   function openPanel(p: PanelKey, facility?: FacilityKey) {
@@ -226,7 +230,13 @@ export default function App() {
       badge: state.exports.length > 0 ? String(state.exports.length) : undefined,
       badgeBg: "var(--blue)",
     },
-    { key: "lig", emoji: "🏆", label: "Lig", badge: `#${rank}`, badgeBg: rank === 1 ? "#b8860b" : "var(--blue)" },
+    {
+      key: "lig",
+      emoji: "🏆",
+      label: "Lig",
+      badge: trophies === null ? undefined : tierOf(trophies).short,
+      badgeBg: trophies !== null && trophies >= 1800 ? "#b8860b" : "var(--blue)",
+    },
     { key: "kariyer", emoji: "🎖️", label: "Kariyer", badge: `Lv${state.level}`, badgeBg: "var(--green)" },
     { key: "defter", emoji: "📜", label: "Defter" },
   ];

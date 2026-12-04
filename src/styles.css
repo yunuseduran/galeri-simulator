@@ -1828,3 +1828,55 @@ table.city-table th {
   color: var(--muted, #9aa4b8);
   font-size: 15px;
 }
+
+/* ---- Lig sekmeleri, kapışma, özel lig ---- */
+.league-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.league-tabs button {
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .league-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.tier-card .tier-name {
+  font-size: 24px;
+  font-weight: 900;
+  margin: 2px 0;
+}
+.duel-card {
+  border-color: var(--accent);
+}
+.duel-bar {
+  height: 12px;
+  margin: 10px 0 6px;
+  border-radius: 99px;
+  background: var(--red);
+  overflow: hidden;
+}
+.duel-bar .duel-me {
+  height: 100%;
+  background: var(--green);
+  transition: width 0.6s ease;
+}
+.league-list {
+  display: grid;
+  gap: 6px;
+}
+.league-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  text-align: left;
+}
+.relegation-row td {
+  background: rgba(229, 72, 77, 0.08);
+}

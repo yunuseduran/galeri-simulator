@@ -36,6 +36,8 @@ export const resolveDuels = () => call<number>("resolve_duels");
 export interface DuelView {
   id: string;
   ranked: boolean;
+  /** kapışmayı sen başlattın (rakip seçilen değilsin) */
+  started: boolean;
   opponent: string;
   isBot: boolean;
   startsAt: Date;
@@ -82,6 +84,7 @@ function toView(r: DuelRow, me: string, names: Map<string, string>): DuelView {
   return {
     id: r.id,
     ranked: r.ranked,
+    started: mine,
     opponent: r.bot_name ?? (otherId ? names.get(otherId) ?? "Rakip" : "Rakip"),
     isBot: !r.b,
     startsAt: starts,
@@ -155,7 +158,11 @@ export function useCompete(): CompeteState {
     })();
     const channel: RealtimeChannel = client
       .channel(`duels-${me}-${tick}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "duels" }, () => alive && reload())
+      .on("postgres_changes", { event: "*", schema: "public", table: "duels" }, () => {
+        if (!alive) return;
+        window.dispatchEvent(new Event("galeri-duels-changed"));
+        reload();
+      })
       .subscribe();
     return () => {
       alive = false;
@@ -236,4 +243,73 @@ export function weekEndsAt(now = new Date()): Date {
   const dow = (tr.getUTCDay() + 6) % 7; // pazartesi 0
   const monday = Date.UTC(tr.getUTCFullYear(), tr.getUTCMonth(), tr.getUTCDate() - dow + 7);
   return new Date(monday - 3 * 3600_000);
+}
+
+// ---------- arka planda: rozet ve kapışma sonucu bildirimi ----------
+
+const NOTIFIED_KEY = "galeri-sim-duels-notified";
+const announced = new Set<string>(); // aynı sonuç iki izleyiciden (ör. geliştirme modu) iki kez bildirilmesin
+
+/** Lig tuşu rozeti için kendi puanın; kapışma değişince güncellenir */
+export function useMyTrophies(): number | null {
+  const [trophies, setTrophies] = useState<number | null>(null);
+  useEffect(() => {
+    const client = cloudClient();
+    const me = sessionUserId();
+    if (!client || !me) return;
+    let alive = true;
+    const load = async () => {
+      const { data } = await client.from("ratings").select("trophies").eq("user_id", me).maybeSingle();
+      if (alive) setTrophies(Number(data?.trophies ?? 0));
+    };
+    void load();
+    window.addEventListener("galeri-duels-changed", load);
+    return () => {
+      alive = false;
+      window.removeEventListener("galeri-duels-changed", load);
+    };
+  }, []);
+  return trophies;
+}
+
+/** Süresi dolan kapışmaları sonuçlandırır, ilk kez görülen sonuçları bildirir (5 dk'da bir) */
+export function startDuelWatcher(): () => void {
+  const client = cloudClient();
+  const me = sessionUserId();
+  if (!client || !me) return () => {};
+  let seen: string[] = [];
+  try {
+    seen = JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? "[]");
+  } catch {
+    seen = [];
+  }
+  const check = async () => {
+    const r = await call<number>("resolve_duels");
+    const { data } = await client.from("duels").select("*").eq("status", "done").order("ends_at", { ascending: false }).limit(10);
+    const fresh = ((data ?? []) as DuelRow[]).filter((d) => !seen.includes(d.id));
+    // ilk açılışta eski sonuçlar bildirilmez; sonrası (boş geçmiş dahil) bildirilir
+    const initialized = localStorage.getItem(NOTIFIED_KEY) !== null;
+    if (fresh.length && initialized) {
+      for (const d of fresh) {
+        if (announced.has(d.id)) continue;
+        announced.add(d.id);
+        const v = toView(d, me, new Map());
+        const text =
+          v.result === "win"
+            ? `🏆 ${v.opponent} ile kapışmayı kazandın!${v.ranked ? " +30 kupa" : ""}`
+            : v.result === "loss"
+              ? `Kapışmayı kaybettin.${v.ranked ? " −20 kupa" : ""} Rövanş için yeni rakip bul!`
+              : "Kapışma berabere bitti.";
+        window.dispatchEvent(new CustomEvent("galeri-toast", { detail: { text, kind: v.result === "win" ? "olay" : "uyari" } }));
+      }
+    }
+    if (fresh.length || !localStorage.getItem(NOTIFIED_KEY)) {
+      seen = Array.from(new Set([...fresh.map((d) => d.id), ...seen])).slice(0, 50);
+      localStorage.setItem(NOTIFIED_KEY, JSON.stringify(seen));
+    }
+    if ((r.ok && r.value > 0) || fresh.length) window.dispatchEvent(new Event("galeri-duels-changed"));
+  };
+  void check();
+  const timer = window.setInterval(() => void check(), 5 * 60_000);
+  return () => window.clearInterval(timer);
 }

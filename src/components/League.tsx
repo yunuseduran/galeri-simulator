@@ -5,9 +5,19 @@ import { useCloudStatus, useLeague } from "../game/cloud";
 import { titleFor } from "../game/career";
 import { fmtMoney, useGame } from "../game/state";
 import { LeagueScene } from "./scenes/TabScenes";
+import { Duels } from "./league/Duels";
+import { PrivateLeagues } from "./league/PrivateLeagues";
+import { tierOf } from "../game/tiers";
 
 function PlayersLeague() {
-  const { rows, me, myRank, total, loading, error } = useLeague();
+  const { rows: allRows, me, myRank, total, loading, error } = useLeague();
+  const [scope, setScope] = useState<"all" | "tier">("all");
+  const myTier = tierOf(me?.trophies ?? 0);
+  // Kümem: aynı kümedekiler kupa puanına göre
+  const rows =
+    scope === "all"
+      ? allRows
+      : allRows.filter((r) => tierOf(r.trophies).index === myTier.index).sort((a, b) => b.trophies - a.trophies);
   const cloud = useCloudStatus();
   const myId = me?.userId;
   const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`);
@@ -19,7 +29,9 @@ function PlayersLeague() {
           <div>
             <h3 style={{ margin: 0 }}>👥 Oyuncular Ligi</h3>
             <div className="sub" style={{ marginBottom: 0 }}>
-              Tüm gerçek oyuncular toplam kâra göre sıralanır, liste canlı güncellenir.
+              {scope === "all"
+                ? "Tüm gerçek oyuncular toplam kâra göre sıralanır, liste canlı güncellenir."
+                : `${myTier.label} kümesindekiler kupa puanına göre (ilk 100 içinden).`}
             </div>
           </div>
           <div style={{ textAlign: "right" }}>
@@ -30,6 +42,15 @@ function PlayersLeague() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="row" style={{ gap: 8, marginBottom: 12 }}>
+        <button className={scope === "all" ? "primary small" : "small"} onClick={() => setScope("all")}>
+          🌍 Tümü
+        </button>
+        <button className={scope === "tier" ? "primary small" : "small"} onClick={() => setScope("tier")}>
+          🏅 Kümem ({myTier.short})
+        </button>
       </div>
 
       {me?.flagged && (
@@ -63,7 +84,7 @@ function PlayersLeague() {
                 <th>Seviye</th>
                 <th>Satış</th>
                 <th>Toplam Kâr</th>
-                <th>İtibar</th>
+                <th>Küme</th>
               </tr>
             </thead>
             <tbody>
@@ -84,7 +105,9 @@ function PlayersLeague() {
                   <td style={{ color: r.totalProfit >= 0 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>
                     {fmtMoney(r.totalProfit)}
                   </td>
-                  <td>{r.reputation}/100</td>
+                  <td>
+                    {tierOf(r.trophies).short} · {r.trophies}🏆
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -97,7 +120,9 @@ function PlayersLeague() {
 
 export function League() {
   const { state } = useGame();
-  const [view, setView] = useState<"players" | "rivals">("players");
+  const [view, setView] = useState<"players" | "private" | "duels" | "rivals">(() =>
+    sessionStorage.getItem("galeri-league-tab") === "private" ? "private" : "players"
+  );
 
   const rows = [
     {
@@ -132,24 +157,24 @@ export function League() {
       <div className="card" style={{ padding: 8, marginBottom: 12 }}>
         <LeagueScene />
       </div>
-      <div className="row" style={{ gap: 8, marginBottom: 14 }}>
-        <button
-          className={view === "players" ? "primary" : ""}
-          style={{ flex: 1 }}
-          onClick={() => setView("players")}
-        >
-          👥 Oyuncular Ligi
-        </button>
-        <button
-          className={view === "rivals" ? "primary" : ""}
-          style={{ flex: 1 }}
-          onClick={() => setView("rivals")}
-        >
-          🤖 Yapay Zekâ Rakipler
-        </button>
+      <div className="league-tabs">
+        {(
+          [
+            ["players", "👥 Genel"],
+            ["private", "🏁 Özel Ligler"],
+            ["duels", "⚔️ Kapışma"],
+            ["rivals", "🤖 Yapay Zekâ"],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} className={view === k ? "primary" : ""} onClick={() => setView(k)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {view === "players" && <PlayersLeague />}
+      {view === "private" && <PrivateLeagues />}
+      {view === "duels" && <Duels />}
 
       {view === "rivals" && (
         <>
