@@ -44,25 +44,46 @@ const { assert } = t;
     assert(Number(lg.week_profit) === 400_000 && Number(lg.last_week_profit) === 1_000_000, "hafta devri: geçen hafta 1M, bu hafta 400k");
     await rpc("w", "reset_save");
     await submit("w", save(1, { profit: 50_000 }), 4);
-    lg = (await q("select week_profit from league where user_id=$1", [U.w])).rows[0];
+    lg = (await q("select week_profit, last_week_profit from league where user_id=$1", [U.w])).rows[0];
     assert(Number(lg.week_profit) === 50_000, "yeni oyundan sonra haftalık kâr eksiye düşmez");
+    assert(Number(lg.last_week_profit) === 1_000_000, "yeni oyun geçen haftanın sonucunu silmez (düşme hattına düşürmez)");
+
+    // hızla gün atlatma (hileli istemci) işaretlenir
+    await mk("r");
+    await submit("r", save(1), 1);
+    const fast = await submit("r", save(150, { money: 1_500_000 }), 2);
+    assert(fast.flagged && /gün/i.test(fast.flag_reason ?? ""), "gerçek zamana göre çok hızlı gün atlatma işaretlenir");
 
     // ---- kapışma ----
     for (const n of ["a", "b", "cc", "d", "e", "f"]) {
       await mk(n);
       await submit(n, save(1, { profit: 0 }), 1);
     }
+    // gerçek oyuncular (çoğu Amatör 1) asla rakip seçilmesin: test oyuncuları Profesyonel 3'te (2400)
+    const TOP = 2400;
+    await q("update ratings set trophies = $2 where user_id = any($1)", [["a", "b", "cc", "e", "f"].map((n) => U[n]), TOP]);
     await q("update ratings set trophies = 1200 where user_id = $1", [U.d]);
+    const testIds = () => new Set(Object.values(U));
+    /** rakip insan ise test oyuncusu olmalı; değilse kapışmayı sil ve dur (gerçek hesabı koru) */
+    const guard = async (id) => {
+      const x = await duel(id);
+      if (x.b && !testIds().has(x.b)) {
+        await q("delete from duels where id = $1", [id]);
+        throw new Error("test dışı bir oyuncu rakip seçildi; test durduruldu");
+      }
+      return x;
+    };
     // yalnızca b havuzda olsun: diğerleri 3 gün önce oynamış
     for (const n of ["a", "cc", "d", "e", "f", "w"]) await old(n, 72);
 
     let id = await rpc("a", "find_duel");
-    let d = await duel(id);
+    let d = await guard(id);
     assert(d.b === U.b && d.ranked && d.status === "active", "aynı kümeden son 48 saatte oynamış rakip seçildi (eski ve üst küme seçilmedi)");
     assert(await fails(() => rpc("a", "find_duel")), "açık puanlı kapışma varken yenisi açılamaz");
     const e1 = await rpc("e", "find_duel");
-    assert((await duel(e1)).b === U.b, "b ikinci kez rakip seçilebilir");
+    assert((await guard(e1)).b === U.b, "b ikinci kez rakip seçilebilir");
     const f1 = await rpc("f", "find_duel");
+    await guard(f1);
     assert((await duel(f1)).b === null && (await duel(f1)).bot_name, "b 2 kapışmadayken üçüncüye verilmez: yapay zekâ rakip");
 
     await submit("a", save(2, { profit: 200_000 }), 2);
@@ -75,13 +96,15 @@ const { assert } = t;
     const n2 = await rpc("b", "resolve_duels");
     d = await duel(id);
     assert(d.status === "done" && d.winner === U.a && n1 === 1 && n2 === 0, "daha çok kâr eden kazanır, sonuç bir kez işlenir");
-    assert((await trophies("a")) === 30 && (await trophies("b")) === 0, "kazanan +30, kaybeden −20 ama 0'ın altına inmez");
+    assert((await trophies("a")) === TOP + 30 && (await trophies("b")) === 0, "kazanan +30, kaybeden −20 ama 0'ın altına inmez");
+    assert(Number((await duel(id)).b_delta) === -10, "geçmişte gerçekte düşen puan yazılır (10 puandan −10)");
     const lgA = (await q("select trophies from league where user_id=$1", [U.a])).rows[0];
-    assert(Number(lgA.trophies) === 30, "lig satırında kupa puanı güncel");
+    assert(Number(lgA.trophies) === TOP + 30, "lig satırında kupa puanı güncel");
 
     // günlük sınır: a bugün 1 kapışma açtı, 2 daha açabilir
     for (let i = 0; i < 2; i++) {
       const x = await rpc("a", "find_duel");
+      await guard(x);
       await endDuel(x);
       await rpc("a", "resolve_duels");
     }
@@ -92,7 +115,7 @@ const { assert } = t;
     await submit("f", save(2, { profit: 250_000 }), 2);
     await endDuel(f1);
     await rpc("f", "resolve_duels");
-    assert((await duel(f1)).winner === U.f && (await trophies("f")) === 30, "yapay zekânın hedefini geçen kazanır");
+    assert((await duel(f1)).winner === U.f && (await trophies("f")) === TOP + 30, "yapay zekânın hedefini geçen kazanır");
 
     // kapışma sırasında işaretlenen kaybeder
     await submit("e", save(2, { profit: 500_000 }), 2);
@@ -105,10 +128,50 @@ const { assert } = t;
     // yeni oyun açık kapışmayı kaybettirir ve 24 saat kapışma yok
     await old("b", 1);
     const g1 = await rpc("cc", "find_duel");
+    await guard(g1);
     await rpc("cc", "reset_save");
     assert((await duel(g1)).status === "done" && (await duel(g1)).winner !== U.cc, "yeni oyun açık kapışmayı kaybettirir");
     await submit("cc", save(1, { profit: 0 }), 5);
     assert(await fails(() => rpc("cc", "find_duel")), "yeni oyundan sonra 24 saat kapışma açılamaz");
+
+    // biten ve kazanılan ama henüz sonuçlanmamış kapışma, yeni oyunda kaybettirilmez
+    await mk("u");
+    await q("update ratings set trophies = $2 where user_id = $1", [U.u, TOP]);
+    await submit("u", save(1), 1);
+    const u1 = await rpc("u", "find_duel");
+    await guard(u1);
+    await q("update duels set b = null, bot_name = 'Test', bot_target = 0 where id = $1", [u1]);
+    await submit("u", save(2, { profit: 300_000 }), 2);
+    await endDuel(u1);
+    const uBefore = await trophies("u");
+    await rpc("u", "reset_save");
+    const uAfter = await trophies("u");
+    assert((await duel(u1)).winner === U.u && uAfter === uBefore + 30, "bitmiş ve kazanılmış kapışma yeni oyunda kazanç sayılır");
+
+    // skor tavanı: kümeye göre sınırsız şişirilmiş kâr kapışmayı kazandırmaz
+    await mk("s");
+    await q("update ratings set trophies = $2 where user_id = $1", [U.s, TOP]);
+    await submit("s", save(1), 1);
+    const s1 = await rpc("s", "find_duel");
+    await guard(s1);
+    await q("update duels set b = null, bot_name = 'Test', bot_target = 1e14, a_last = a_start + 1e15 where id = $1", [s1]);
+    await endDuel(s1);
+    await rpc("s", "resolve_duels");
+    assert((await duel(s1)).winner === null && Number((await duel(s1)).a_delta) === 0, "skorlar küme tavanıyla sınırlanır (şişirilmiş kâr berabere kalır)");
+
+    // aynı anda çok sayıda 'Rakip Bul' isteği: yalnız 1 kapışma açılır
+    await mk("p");
+    await q("update ratings set trophies = $2 where user_id = $1", [U.p, TOP]);
+    await submit("p", save(1), 1);
+    const c2 = await connect();
+    const c3 = await connect();
+    const asOn = (cl) => as(cl, U.p, "select public.find_duel() r").then(() => 1, () => 0);
+    const opened = (await Promise.all([asOn(c), asOn(c2), asOn(c3), asOn(c2), asOn(c3)])).reduce((a, b) => a + b, 0);
+    const act = (await q("select count(*)::int n from duels where a = $1 and ranked and status = 'active'", [U.p])).rows[0].n;
+    assert(opened === 1 && act === 1, `eşzamanlı isteklerde tek kapışma açılır (${opened}/${act})`);
+    for (const r of (await q("select id from duels where a = $1", [U.p])).rows) await guard(r.id);
+    await c2.end();
+    await c3.end();
 
     // erişim
     const peek = await as(c, U.d, "select count(*)::int n from duels where id = $1", [id]);
@@ -159,14 +222,16 @@ const { assert } = t;
     assert(await fails(() => rpc("o", "kick_member", LID, U.m4)), "hat dışındaki üye çıkarılamaz");
     assert(await fails(() => rpc("m4", "kick_member", LID, U.m1)), "moderatör olmayan çıkaramaz");
     await rpc("o", "kick_member", LID, U.m1);
+    assert(await fails(() => rpc("o", "kick_member", LID, U.m3)), "çıkarınca hat yeniden hesaplanmaz: sıradaki (4M) çıkarılamaz");
     assert(await fails(() => rpc("m1", "join_league", lgInfo.code)), "çıkarılan 7 gün katılamaz");
     await q("update league_bans set until = now() - interval '1 minute' where user_id = $1", [U.m1]);
     await rpc("m1", "join_league", lgInfo.code);
     st = (await as(c, U.o, "select * from public.league_standings($1)", [LID])).rows;
     assert(st.some((r) => r.user_id === U.m1), "yasak bitince tekrar katılır");
 
-    // 5 eski üye: hat yok
+    // 5 eski üye: hat yok (hat haftada bir hesaplanır; yeni haftayı taklit et)
     for (const n of ["m5", "m6"]) await rpc(n, "leave_league", LID);
+    await q("delete from league_relegation where league_id = $1", [LID]);
     st = (await as(c, U.o, "select * from public.league_standings($1)", [LID])).rows;
     assert(!st.some((r) => r.relegation), "6'dan az eski üyede düşme hattı yok");
 
@@ -177,6 +242,7 @@ const { assert } = t;
     }
     await q("update saves set flagged = true where user_id = $1", [U.m6]);
     await q("update league set flagged = true where user_id = $1", [U.m6]);
+    await q("delete from league_relegation where league_id = $1", [LID]);
     st = (await as(c, U.o, "select * from public.league_standings($1)", [LID])).rows;
     assert(st.find((r) => r.user_id === U.m6).relegation && st.find((r) => r.user_id === U.m6).flagged, "işaretli üye (7M kârı olsa da) düşme hattında");
 
