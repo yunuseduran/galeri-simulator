@@ -14,6 +14,7 @@
     "test:exchange": "esbuild scripts/test-exchange.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-exchange.cjs && node scripts/.test-exchange.cjs",
     "test:legal": "esbuild scripts/test-legal-senet.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-legal.cjs && node scripts/.test-legal.cjs",
     "db:migrate": "node scripts/db-migrate.cjs",
+    "test:league-db": "node scripts/test-league-db.cjs",
     "test:cloud-db": "node scripts/test-cloud-db.cjs",
     "test:cloud-logic": "esbuild scripts/test-cloud-logic.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-cloud-logic.cjs && node scripts/.test-cloud-logic.cjs",
     "test:hub": "esbuild scripts/test-hub.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-hub.cjs --log-override:empty-import-meta=silent && node scripts/.test-hub.cjs",
