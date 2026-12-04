@@ -2,7 +2,7 @@
 // Ekonomi bugünkü hukuk kurallarıyla aynı büyüklükte tutulur (bkz. tasarım belgesi).
 
 import type { CaseKind, EvidenceResult, GameState, LegalCase, OwnedCar } from "../types";
-import { BANKS, CASE_TEMPLATES, EVIDENCE_TEXTS, fill, JUDGE_OPENINGS, PEOPLE } from "./caseTemplates";
+import { BANKS, CASE_TEMPLATES, ek, EVIDENCE_TEXTS, fill, JUDGE_OPENINGS, PEOPLE } from "./caseTemplates";
 import { carValue } from "./valuation";
 
 export type Rand = () => number;
@@ -283,13 +283,13 @@ export function resolveHearing(s: GameState, c: LegalCase, choice: "itiraz" | "u
     const remaining = n ? n.remaining : c.baseAmount;
     const got = round1000(remaining * (0.8 + 0.2 * k));
     return win
-      ? { status: "kazanildi", money: Math.min(remaining, got), reputation: 1, text: `İcra takibi kazanıldı; ${c.vars.borclu}'dan ${fmt(Math.min(remaining, got))} tahsil edildi.` }
-      : { status: "kaybedildi", money: 0, reputation: 0, text: `Mahkeme ${c.vars.borclu}'nun itirazını haklı buldu. Senet tahsil edilemedi.` };
+      ? { status: "kazanildi", money: Math.min(remaining, got), reputation: 1, text: `İcra takibi kazanıldı; ${ek(String(c.vars.borclu), "den")} ${fmt(Math.min(remaining, got))} tahsil edildi.` }
+      : { status: "kaybedildi", money: 0, reputation: 0, text: `Mahkeme ${ek(String(c.vars.borclu), "in")} itirazını haklı buldu. Senet tahsil edilemedi.` };
   }
   const fine = win ? round1000(c.baseAmount * (0.6 - 0.2 * k)) : round1000(c.baseAmount * (1.3 - 0.5 * k));
   return win
     ? { status: "kazanildi", money: -Math.max(round1000(c.baseAmount * 0.4), fine), reputation: 1, text: `Mahkeme sorumluluğunu sınırlı buldu; yalnız ${fmt(Math.max(round1000(c.baseAmount * 0.4), fine))} ödeyeceksin.` }
-    : { status: "kaybedildi", money: -fine, reputation: -4, text: `Dava kaybedildi. ${c.vars.musteri}'ye ${fmt(fine)} tazminat ödenecek.` };
+    : { status: "kaybedildi", money: -fine, reputation: -4, text: `Dava kaybedildi. ${ek(String(c.vars.musteri), "e")} ${fmt(fine)} tazminat ödenecek.` };
 }
 
 export function judgeOpening(rand: Rand): string {
@@ -312,5 +312,5 @@ export function lawyerAdvice(s: GameState, c: LegalCase, rand: Rand): string {
   const best = [...opts].sort((a, b) => defs.find((d) => d.id === b.id)!.p[0] - defs.find((d) => d.id === a.id)!.p[0])[0];
   const right = rand() < 0.45 + 0.1 * lawyerLevel(s);
   const pick = right ? best : pickR(opts, rand);
-  return `${name}: "${pick.label} bence bu dosyada işe yarar."`;
+  return `${name}: "${pick.label}, bence bu dosyada işe yarar."`;
 }

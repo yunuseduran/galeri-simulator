@@ -139,7 +139,9 @@ function OwnedCard({
         )}
         {owned.legal && (
           <span className="tag red">
-            ⚖️ {LEGAL_LABELS[owned.legal]} — {Math.max(0, (owned.legalDeadline ?? 0) - state.day)} gün içinde Avukat'a!
+            {owned.legalDeadline === undefined
+              ? `⚖️ ${LEGAL_LABELS[owned.legal]} — dava sürüyor, satılamaz`
+              : `⚖️ ${LEGAL_LABELS[owned.legal]} — ${Math.max(0, owned.legalDeadline - state.day)} gün içinde Avukat'a!`}
           </span>
         )}
         {car.knownFaults.length > 0 && (

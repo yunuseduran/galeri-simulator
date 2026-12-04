@@ -1880,3 +1880,106 @@ table.city-table th {
 .relegation-row td {
   background: rgba(229, 72, 77, 0.08);
 }
+
+/* ---- Dava dosyaları ---- */
+.case-card {
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.case-card:hover {
+  border-color: var(--accent);
+}
+.hearing-alert {
+  border-color: var(--red);
+  background: rgba(255, 92, 92, 0.1);
+  font-size: 13.5px;
+  margin-bottom: 14px;
+}
+.case-opening {
+  background: var(--bg2);
+  border-left: 3px solid var(--accent);
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lawyer-bubble {
+  margin-top: 10px;
+  background: var(--card2);
+  border-radius: 12px;
+  padding: 9px 12px;
+  font-size: 13.5px;
+  font-style: italic;
+}
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.evidence-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--bg2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+}
+.evidence-row.done {
+  align-items: flex-start;
+}
+.evidence-row.done.iyi {
+  border-left: 3px solid var(--green);
+}
+.evidence-row.done.ters {
+  border-left: 3px solid var(--red);
+}
+.evidence-row.done.bos {
+  border-left: 3px solid var(--muted);
+}
+.verdict {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  text-align: center;
+  font-size: 15px;
+  background: var(--bg2);
+}
+.verdict.kazanildi {
+  border: 1px solid var(--green);
+}
+.verdict.kaybedildi {
+  border: 1px solid var(--red);
+}
+.verdict.uzlasildi {
+  border: 1px solid var(--blue);
+}
+.judge-line {
+  font-size: 15px;
+  margin-bottom: 10px;
+}
+.hearing-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.hearing-choices button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+.hearing-choices small {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.end-day-court {
+  color: var(--red);
+  font-size: 13.5px;
+  font-weight: 700;
+}

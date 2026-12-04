@@ -397,6 +397,14 @@ export function TopBar() {
             Günü bitirince: atölye işleri ilerler, yeni ilanlar düşer, galeriye yeni müşteriler
             gelir ve piyasada neler olacağı belli olmaz...
           </p>
+          {state.cases.some((c) => c.status === "acik" && c.openedDay <= state.day && c.hearingDay <= state.day) && (
+            <p className="end-day-court">
+              🏛️ Bugün duruşman var ve henüz girmedin! Günü bitirirsen dava gıyabında kaybedilir. Önce Avukat sekmesine git.
+            </p>
+          )}
+          {state.cases.some((c) => c.status === "acik" && c.openedDay <= state.day + 1 && c.hearingDay === state.day + 1) && (
+            <p style={{ color: "var(--accent2)", fontSize: 13.5 }}>⚖️ Yarın duruşma var — delillerini bugünden topla.</p>
+          )}
           {state.day % 7 === 0 && (
             <p style={{ color: "var(--accent2)", fontSize: 13.5 }}>
               ⚠️ Yarın haftalık kira ve giderler ödenecek!

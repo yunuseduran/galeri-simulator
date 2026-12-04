@@ -36,6 +36,7 @@ export function FxLayer() {
   const prevRank = useRef<number | null>(null);
   const prevLevel = useRef<number | null>(null);
   const prevLogKey = useRef<string | null>(null);
+  const prevWon = useRef<number | null>(null);
 
   function burst(big = false) {
     const id = ++fxId;
@@ -116,6 +117,14 @@ export function FxLayer() {
       sfx.cash();
     }
     prevLevel.current = state.level;
+
+    // Kazanılan dava: konfeti
+    const won = (state.cases ?? []).filter((c) => c.status === "kazanildi").length;
+    if (!firstRun && prevWon.current !== null && won > prevWon.current) {
+      burst();
+      sfx.cash();
+    }
+    prevWon.current = won;
 
     // Lig: zirveye çıkınca büyük kutlama
     const rank = 1 + state.rivals.filter((r) => r.wealth > state.stats.totalProfit).length;

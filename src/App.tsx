@@ -228,9 +228,14 @@ export default function App() {
       emoji: "⚖️",
       label: "Avukat",
       badge: (() => {
+        // Bugün/yarın duruşması olan dosyalar; yoksa açık dosyalar ve kısa yoldaki sorunlar
+        const open = (state.cases ?? []).filter((c) => c.status === "acik");
+        const soon = open.filter((c) => c.openedDay <= state.day && c.hearingDay <= state.day + 1).length;
+        if (soon > 0) return String(soon);
         const n =
-          state.notes.filter((x) => x.status === "gecikmis").length +
-          state.inventory.filter((o) => o.legal).length;
+          open.length +
+          state.notes.filter((x) => x.status === "gecikmis" && !open.some((c) => c.noteId === x.id)).length +
+          state.inventory.filter((o) => o.legal && o.legalDeadline !== undefined).length;
         return n > 0 ? String(n) : undefined;
       })(),
       badgeBg: "var(--red)",

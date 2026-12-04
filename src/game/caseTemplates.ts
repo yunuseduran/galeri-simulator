@@ -15,7 +15,7 @@ export const CASE_TEMPLATES: Record<CaseKind, CaseTemplate[]> = {
     {
       id: "haciz-vergi",
       subs: ["haciz"],
-      text: "{arac} için {kurum} adına haciz tebligatı geldi. Eski sahibi {karsi}'nin ödenmemiş vergi borcu araca işlenmiş. Sen aracı iyi niyetle aldığını ispatlamalısın.",
+      text: "{arac} için {kurum} adına haciz tebligatı geldi. Eski sahibi {karsi:in} ödenmemiş vergi borcu araca işlenmiş. Sen aracı iyi niyetle aldığını ispatlamalısın.",
     },
     {
       id: "haciz-icra",
@@ -30,17 +30,17 @@ export const CASE_TEMPLATES: Record<CaseKind, CaseTemplate[]> = {
     {
       id: "rehin-gizli",
       subs: ["rehin"],
-      text: "Satıcı {karsi}, {arac}'in kredisinin bittiğini söylemişti. {kurum} ise rehnin hâlâ sürdüğünü ve {tutar} borç kaldığını yazdı.",
+      text: "Satıcı {karsi}, {arac} için kredinin bittiğini söylemişti. {kurum} ise rehnin hâlâ sürdüğünü ve {tutar} borç kaldığını yazdı.",
     },
     {
       id: "sahte-ruhsat",
       subs: ["sahte"],
-      text: "{kurum}, {arac}'in ruhsatındaki şasi numarasının kayıtlarla uyuşmadığını bildirdi. Satıcı {karsi}'ye ulaşmak zor.",
+      text: "{kurum} bildirdi: {arac} ruhsatındaki şasi numarası kayıtlarla uyuşmuyor. Satıcı {karsi:e} ulaşmak zor.",
     },
     {
       id: "sahte-vekalet",
       subs: ["sahte"],
-      text: "{arac} sahte bir vekâletnameyle satılmış olabilir. Gerçek sahip olduğunu söyleyen {karsi}, {kurum}'a şikâyette bulundu.",
+      text: "{arac} sahte bir vekâletnameyle satılmış olabilir. Gerçek sahip olduğunu söyleyen {karsi}, {kurum} nezdinde şikâyette bulundu.",
     },
   ],
   senet: [
@@ -50,7 +50,7 @@ export const CASE_TEMPLATES: Record<CaseKind, CaseTemplate[]> = {
     },
     {
       id: "senet-itiraz",
-      text: "{borclu}, {arac}'te kusur olduğunu iddia ederek taksit ödemeyi kesti ve senede itiraz edeceğini söyledi. Kalan alacak {tutar}.",
+      text: "{borclu}, aldığı {arac} için kusurlu olduğunu iddia ederek taksit ödemeyi kesti ve senede itiraz edeceğini söyledi. Kalan alacak {tutar}.",
     },
     {
       id: "senet-kacak",
@@ -64,7 +64,7 @@ export const CASE_TEMPLATES: Record<CaseKind, CaseTemplate[]> = {
     },
     {
       id: "musteri-gizleme",
-      text: "{musteri}'nin avukatı, {arac}'teki hukuki sorunu bilerek gizlediğini ileri sürüyor. İstenen tazminat {tutar}.",
+      text: "{musteri:in} avukatı, {arac} üzerindeki hukuki sorunu bilerek gizlediğini ileri sürüyor. İstenen tazminat {tutar}.",
     },
     {
       id: "musteri-basin",
@@ -77,7 +77,7 @@ export const CASE_TEMPLATES: Record<CaseKind, CaseTemplate[]> = {
 export const EVIDENCE_TEXTS: Record<string, Record<EvidenceResult, string[]>> = {
   eski_sahip: {
     iyi: ["{karsi} telefonu açtı ve satış sırasında borçtan bahsetmediğini yazılı olarak kabul etti.", "{karsi}, borcun kendisine ait olduğunu doğrulayan bir e-posta gönderdi."],
-    bos: ["{karsi}'ye ulaşılamadı; numara kullanılmıyor.", "{karsi} konuşmayı kabul etti ama işe yarar bir şey söylemedi."],
+    bos: ["{karsi:e} ulaşılamadı; numara kullanılmıyor.", "{karsi} konuşmayı kabul etti ama işe yarar bir şey söylemedi."],
     ters: ["{karsi}, aracı sana borcuyla birlikte sattığını ve senin bildiğini iddia etti.", "{karsi} öfkelendi ve karşı tarafa tanık olacağını söyledi."],
   },
   noter: {
@@ -91,32 +91,32 @@ export const EVIDENCE_TEXTS: Record<string, Record<EvidenceResult, string[]>> = 
     ters: ["Bilirkişi, gerekli kontrolleri yapmadığını rapora yazdı."],
   },
   kurum: {
-    iyi: ["{kurum}'dan gelen yazı, borcun önceki sahibe ait olduğunu açıkça belirtiyor.", "{kurum}, kaydın hatalı işlendiğini kabul etti."],
+    iyi: ["{kurum} tarafından gönderilen yazı, borcun önceki sahibe ait olduğunu açıkça belirtiyor.", "{kurum}, kaydın hatalı işlendiğini kabul etti."],
     bos: ["{kurum} yazıya henüz cevap vermedi; dosyaya bir şey eklemedi."],
-    ters: ["{kurum}'un yazısı, sorunun satıştan önce kayıtlarda göründüğünü gösteriyor."],
+    ters: ["{kurum} tarafından gönderilen yazı, sorunun satıştan önce kayıtlarda göründüğünü gösteriyor."],
   },
   ihtar: {
     iyi: ["İhtarname işe yaradı: {borclu} gecikmiş taksiti yatırdı ve ödeme planı istedi.", "{borclu} ihtarnameyi alınca aradı ve bir taksiti hemen ödedi."],
-    bos: ["İhtarname tebliğ edildi ama {borclu}'dan ses çıkmadı."],
+    bos: ["İhtarname tebliğ edildi ama {borclu:den} ses çıkmadı."],
     ters: ["{borclu} ihtarnameye öfkelendi ve senede itiraz edeceğini bildirdi."],
   },
   adres: {
-    iyi: ["{borclu}'nun yeni adresi ve çalıştığı yer bulundu.", "{borclu}'nun üzerine kayıtlı bir taşınmaz çıktı."],
+    iyi: ["{borclu:in} yeni adresi ve çalıştığı yer bulundu.", "{borclu:in} üzerine kayıtlı bir taşınmaz çıktı."],
     bos: ["Adres araştırması sonuçsuz kaldı."],
-    ters: ["{borclu}'nun üzerine hiçbir mal kayıtlı değil; tahsil zor görünüyor."],
+    ters: ["{borclu:in} üzerine hiçbir mal kayıtlı değil; tahsil zor görünüyor."],
   },
   maas: {
-    iyi: ["{borclu}'nun düzenli maaşı tespit edildi; maaş haczi mümkün.", "İşyeri sorgusu, {borclu}'nun yüksek maaşla çalıştığını gösterdi."],
+    iyi: ["{borclu:in} düzenli maaşı tespit edildi; maaş haczi mümkün.", "İşyeri sorgusu, {borclu:in} yüksek maaşla çalıştığını gösterdi."],
     bos: ["{borclu} kayıtlı bir işte çalışmıyor görünüyor."],
-    ters: ["{borclu}'nun maaşında başka hacizler sırada; senin payın küçük."],
+    ters: ["{borclu:in} maaşında başka hacizler sırada; senin payın küçük."],
   },
   kefil: {
-    iyi: ["Kefil, borcu ödemeye hazır olduğunu söyledi.", "Kefil, {borclu}'yu ikna edeceğine söz verdi ve bir ödeme yaptı."],
+    iyi: ["Kefil, borcu ödemeye hazır olduğunu söyledi.", "Kefil, {borclu:i} ikna edeceğine söz verdi ve bir ödeme yaptı."],
     bos: ["Kefile ulaşıldı ama ödeme gücü olmadığını söyledi."],
     ters: ["Kefil, imzanın kendisine ait olmadığını iddia etti."],
   },
   sozlesme: {
-    iyi: ["Satış sözleşmesinde 'alıcı aracın hukuki durumunu kontrol etmiştir' maddesi bulundu.", "Sözleşmede {musteri}'nin aracı olduğu gibi kabul ettiği yazıyor."],
+    iyi: ["Satış sözleşmesinde 'alıcı aracın hukuki durumunu kontrol etmiştir' maddesi bulundu.", "Sözleşmede {musteri:in} aracı olduğu gibi kabul ettiği yazıyor."],
     bos: ["Sözleşme standart; konuyla ilgili bir madde yok."],
     ters: ["Sözleşmede 'araç her türlü borçtan arîdir' yazdığın ortaya çıktı."],
   },
@@ -126,7 +126,7 @@ export const EVIDENCE_TEXTS: Record<string, Record<EvidenceResult, string[]>> = 
     ters: ["Ekspertiz raporunda 'kayıtlar temiz' notu düşülmüş; aleyhine."],
   },
   tanik: {
-    iyi: ["Satışta bulunan çalışanın, {musteri}'ye sorunun anlatıldığını doğruladı.", "Komşu galerici, {musteri}'nin aracı acele ettiği için kontrol etmediğini anlattı."],
+    iyi: ["Satışta bulunan çalışanın, {musteri:e} sorunun anlatıldığını doğruladı.", "Komşu galerici, {musteri:in} aracı acele ettiği için kontrol etmediğini anlattı."],
     bos: ["Tanık o gün ayrıntıları hatırlamıyor."],
     ters: ["Tanık, sorunun hiç konuşulmadığını söyledi."],
   },
@@ -142,6 +142,30 @@ export const LAWYER_NAMES = ["Av. Selin Aydın", "Av. Murat Kılıç", "Av. Elif
 export const PEOPLE = ["Kemal Yıldız", "Hasan Çelik", "Fatma Koç", "Mehmet Kurt", "Serkan Aksoy", "Derya Polat", "Orhan Şen", "Gül Erdem"];
 export const BANKS = ["Anadolu Bank", "Marmara Katılım", "Ege Kredi Bankası", "Boğaziçi Finans"];
 
+const BACK = "aıou";
+const VOWELS = "aeıioöuü";
+const HARD = "fstkçşhp";
+
+/** Özel isme kesme işaretiyle ünlü uyumlu hâl eki: in (ilgi), e (yönelme), den (ayrılma), i (belirtme) */
+export function ek(word: string, kind: "in" | "e" | "den" | "i"): string {
+  const w = word.trim().toLocaleLowerCase("tr");
+  const last = w[w.length - 1] ?? "a";
+  const lastVowel = [...w].reverse().find((ch) => VOWELS.includes(ch)) ?? "a";
+  const endsVowel = VOWELS.includes(last);
+  const a2 = BACK.includes(lastVowel) ? "a" : "e";
+  const i4 = "aı".includes(lastVowel) ? "ı" : "ei".includes(lastVowel) ? "i" : "ou".includes(lastVowel) ? "u" : "ü";
+  let suf: string;
+  if (kind === "in") suf = (endsVowel ? "n" : "") + i4 + "n";
+  else if (kind === "e") suf = (endsVowel ? "y" : "") + a2;
+  else if (kind === "i") suf = (endsVowel ? "y" : "") + i4;
+  else suf = (HARD.includes(last) ? "t" : "d") + a2 + "n";
+  return `${word}'${suf}`;
+}
+
+/** {ad} değişkeni doldurur; {ad:in} gibi yazımda adın sonuna uygun hâl ekini getirir */
 export function fill(text: string, vars: Record<string, string | number>): string {
-  return text.replace(/\{([a-z_]+)\}/gi, (m, k: string) => (vars[k] !== undefined ? String(vars[k]) : m));
+  return text.replace(/\{([a-z_]+)(?::(in|e|den|i))?\}/gi, (m, k: string, kind?: "in" | "e" | "den" | "i") => {
+    if (vars[k] === undefined) return m;
+    return kind ? ek(String(vars[k]), kind) : String(vars[k]);
+  });
 }

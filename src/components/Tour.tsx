@@ -72,7 +72,7 @@ export const TOUR_STEPS: TourStep[] = [
     panel: "avukat",
     emoji: "⚖️",
     title: "7) Avukat — hukuk bürosu",
-    text: "Bazı araçlarda gizli haciz/rehin olabilir: ilandaki Hukuki Sorgu ile tespit et. Sorunlu aracı 3 gün içinde uzlaşma ya da davayla çözmezsen icradan alınır. Senetle sattığın müşteri ödemezse de ihtar ve icra takibini buradan yaparsın.",
+    text: "Bazı araçlarda gizli haciz/rehin olabilir: ilandaki Hukuki Sorgu ile tespit et. Sorunlu araç alırsan ya da senedin ödenmezse dava dosyası açılır: delil topla, duruşma günü mahkemeye gir, savun ya da uzlaş. Duruşmayı kaçırırsan dava gıyabında kaybedilir.",
   },
   {
     fly: "borsa",

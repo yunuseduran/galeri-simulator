@@ -131,3 +131,9 @@ for (const kind of ["arac", "senet", "musteri"] as const) {
 }
 const allTexts = Object.values(EVIDENCE_TEXTS).flatMap((r) => Object.values(r).flat());
 assert(allTexts.length > 0 && allTexts.every((t) => t.trim().length > 5), "her delil sonucunun metni var");
+
+// ---- Türkçe ekler ----
+import { ek, fill } from "../src/game/caseTemplates";
+assert(ek("Orhan Şen", "in") === "Orhan Şen'in" && ek("Fatma Koç", "e") === "Fatma Koç'a" && ek("Derya Polat", "den") === "Derya Polat'tan", "ünlü uyumlu ekler (in/e/den)");
+assert(ek("Ahmet Kaya", "in") === "Ahmet Kaya'nın" && ek("Gül Erdem", "i") === "Gül Erdem'i" && ek("Hasan Çelik", "e") === "Hasan Çelik'e", "ünlüyle biten adlar, ön ünlü");
+assert(fill("{karsi:e} ulaşılamadı", { karsi: "Mehmet Kurt" }) === "Mehmet Kurt'a ulaşılamadı", "şablonda ek yazımı");

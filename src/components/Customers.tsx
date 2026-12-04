@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Customer } from "../types";
 import { CUSTOMER_STYLE_LABELS, isAvailable } from "../types";
-import { fmtMoney, senetPlan, SENET_MARKUP, useGame } from "../game/state";
+import { fmtMoney, hasCase, senetPlan, SENET_MARKUP, useGame } from "../game/state";
 import {
   buyerRespond,
   startBuyerNego,
@@ -45,6 +45,7 @@ function CustomerCard({ customer, onNego }: { customer: Customer; onNego: () => 
   const o = state.inventory.find((x) => x.car.id === customer.carId);
   if (!o) return null;
   const inTransit = !isAvailable(o, state.day);
+  const inCourt = hasCase(state, { carId: o.car.id });
 
   return (
     <div className="card">
@@ -65,7 +66,7 @@ function CustomerCard({ customer, onNego }: { customer: Customer; onNego: () => 
         <span style={{ color: "var(--muted)" }}> (etiket: {fmtMoney(o.askingPrice)})</span>
       </div>
       <div className="row">
-        <button className="primary" onClick={onNego} disabled={!!inTransit}>
+        <button className="primary" onClick={onNego} disabled={!!inTransit || inCourt}>
           💬 Pazarlık Et
         </button>
         <button
@@ -75,6 +76,11 @@ function CustomerCard({ customer, onNego }: { customer: Customer; onNego: () => 
           Gönder
         </button>
       </div>
+      {inCourt && (
+        <div style={{ fontSize: 12.5, color: "var(--red)", marginTop: 6 }}>
+          ⚖️ Bu aracın davası sürüyor — dosya kapanmadan satılamaz.
+        </div>
+      )}
       {inTransit && (
         <div style={{ fontSize: 12.5, color: "var(--accent2)", marginTop: 6 }}>
           🚚 Araç henüz nakliyede — yarın gelince satabilirsiniz.
