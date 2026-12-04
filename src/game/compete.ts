@@ -219,6 +219,10 @@ export interface Standing {
   flagged: boolean;
   relegation: boolean;
   isOwner: boolean;
+  /** Bu hafta kazanılan rozet (sıralama ölçütü) */
+  weekBadges: number;
+  lastWeekBadges: number;
+  totalBadges: number;
 }
 
 export const createLeague = (name: string) => call<{ id: string; code: string }>("create_league", { p_name: name });
@@ -258,6 +262,9 @@ export async function leagueStandings(id: string): Promise<Result<Standing[]>> {
       trophies: Number(x.trophies),
       flagged: !!x.flagged,
       relegation: !!x.relegation,
+      weekBadges: Number(x.week_badges ?? 0),
+      lastWeekBadges: Number(x.last_week_badges ?? 0),
+      totalBadges: Number(x.total_badges ?? 0),
       isOwner: !!x.is_owner,
     })),
   };

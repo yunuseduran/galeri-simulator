@@ -1983,3 +1983,9 @@ table.city-table th {
   font-size: 13.5px;
   font-weight: 700;
 }
+
+@media (max-width: 480px) {
+  .hide-narrow {
+    display: none;
+  }
+}

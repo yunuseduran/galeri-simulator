@@ -105,8 +105,10 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
               <tr>
                 <th>Sıra</th>
                 <th>Oyuncu</th>
-                <th>Bu hafta</th>
-                <th>Geçen hafta</th>
+                <th title="Bu hafta kazanılan rozet">🏅 Bu hafta</th>
+                <th className="hide-narrow">🏅 Toplam</th>
+                <th>Haftalık kâr</th>
+                <th title="Geçen hafta kazanılan rozet">🏅 Geçen h.</th>
                 <th>Küme</th>
                 <th />
               </tr>
@@ -122,10 +124,10 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
                     {r.flagged && <span style={{ color: "var(--red)" }}> ⚠️ denetimde</span>}
                     {r.relegation && <div style={{ color: "var(--red)", fontSize: 11.5 }}>⬇️ düşme hattı</div>}
                   </td>
-                  <td style={{ color: r.weekProfit >= 0 ? "var(--green)" : "var(--red)", fontWeight: 700 }}>
-                    {fmtMoney(r.weekProfit)}
-                  </td>
-                  <td>{fmtMoney(r.lastWeekProfit)}</td>
+                  <td style={{ fontWeight: 800, color: "var(--accent2)" }}>{r.weekBadges}</td>
+                  <td className="hide-narrow">{r.totalBadges}</td>
+                  <td style={{ color: r.weekProfit >= 0 ? "var(--green)" : "var(--red)" }}>{fmtMoney(r.weekProfit)}</td>
+                  <td>{r.lastWeekBadges}</td>
                   <td>{tierOf(r.trophies).short}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {r.userId !== me && (
@@ -154,7 +156,8 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
       )}
 
       <div className="sub">
-        Hafta bitince geçen haftanın son 3 oyuncusu düşme hattına girer (geçen haftadan beri ligde en az 6 kişi varsa).
+        Sıralama bu hafta kazanılan rozete göredir (her başarım kademesi bir rozet; eşitlikte haftalık kâr).
+        Hafta bitince geçen haftanın rozetine göre en alttaki 3 üye düşme hattına girer (geçen haftadan beri ligde en az 6 kişi varsa).
         Moderatör bu hafta onları ligden çıkarabilir; çıkarılan 7 gün geri katılamaz.
       </div>
       <div className="row" style={{ gap: 8 }}>
