@@ -25,7 +25,7 @@ function createSuite() {
 }
 
 /** Oyun kaydı: kâr kadar kasa artar (servet denetimine takılmasın diye) */
-function save(day, { money, profit = 0, homeCity = 34, gallery = "Test Galeri" } = {}) {
+function save(day, { money, profit = 0, homeCity = 34, gallery = "Test Galeri", badges = 0, achievements } = {}) {
   return {
     version: 1,
     started: true,
@@ -40,6 +40,7 @@ function save(day, { money, profit = 0, homeCity = 34, gallery = "Test Galeri" }
     notes: [],
     loans: [],
     exchange: { holdings: {} },
+    achievements: achievements ?? (badges > 0 ? { satis: badges } : {}),
   };
 }
 

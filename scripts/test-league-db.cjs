@@ -48,6 +48,25 @@ const { assert } = t;
     assert(Number(lg.week_profit) === 50_000, "yeni oyundan sonra haftalık kâr eksiye düşmez");
     assert(Number(lg.last_week_profit) === 1_000_000, "yeni oyun geçen haftanın sonucunu silmez (düşme hattına düşürmez)");
 
+    // ---- haftalık rozet ----
+    await mk("rb");
+    await submit("rb", save(1, { badges: 2 }), 1);
+    await submit("rb", save(2, { badges: 5 }), 2);
+    let bg = (await q("select badges, week_badges, last_week_badges from league where user_id=$1", [U.rb])).rows[0];
+    assert(bg && Number(bg.badges) === 5 && Number(bg.week_badges) === 3, "haftalık rozet: ilk kayıttan bu yana kazanılan (3), toplam 5");
+    await q("update saves set week_id = week_id - 7 where user_id=$1", [U.rb]);
+    await submit("rb", save(3, { badges: 6 }), 3);
+    bg = (await q("select badges, week_badges, last_week_badges from league where user_id=$1", [U.rb])).rows[0];
+    assert(Number(bg.last_week_badges) === 3 && Number(bg.week_badges) === 1, "rozet hafta devri: geçen hafta 3, bu hafta 1");
+    await rpc("rb", "reset_save");
+    await submit("rb", save(1, { badges: 0 }), 4);
+    bg = (await q("select badges, week_badges, last_week_badges from league where user_id=$1", [U.rb])).rows[0];
+    assert(Number(bg.week_badges) === 0 && Number(bg.last_week_badges) === 3, "yeni oyun geçen haftanın rozetini korur, haftalık eksiye düşmez");
+    await mk("rb2");
+    const odd = await submit("rb2", save(1, { achievements: { x: "abc", y: -3, z: 2 } }), 1);
+    bg = (await q("select badges from league where user_id=$1", [U.rb2])).rows[0];
+    assert(odd.status === "ok" && Number(bg.badges) === 2, "bozuk rozet değerleri 0 sayılır, kayıt reddedilmez");
+
     // hızla gün atlatma (hileli istemci) işaretlenir
     await mk("r");
     await submit("r", save(1), 1);
@@ -203,22 +222,36 @@ const { assert } = t;
     assert(await fails(() => rpc("x", "create_league", "Altıncı")), "bir oyuncu en çok 5 ligde olabilir");
 
     // düşme hattı: 7 eski üye (moderatör dahil) — geçen hafta kârları
-    const lastWeek = async (n, profit) =>
+    const lastWeek = async (n, badges, profit) =>
       q(
         `update league set last_week_id = date_trunc('week', now() at time zone 'Europe/Istanbul')::date - 7,
-                last_week_profit = $2 where user_id = $1`,
-        [U[n], profit]
+                last_week_badges = $2, last_week_profit = $3 where user_id = $1`,
+        [U[n], badges, profit]
       );
     const veterans = ["m1", "m2", "m3", "m4", "m5", "m6"];
     for (const n of [...veterans, "o"]) {
       await q("update league_members set joined_at = now() - interval '15 days' where league_id = $1 and user_id = $2", [LID, U[n]]);
     }
-    const profits = { m1: 1e6, m2: 3e6, m3: 4e6, m4: 5e6, m5: 6e6, m6: 7e6, o: 2e6 };
-    for (const [n, p] of Object.entries(profits)) await lastWeek(n, p);
+    // rozet kârı yener: en az rozetliler en çok kâr edenler
+    const badges = { m1: 1, m2: 3, m3: 4, m4: 5, m5: 6, m6: 7, o: 2 };
+    const profits = { m1: 9e6, m2: 8e6, m3: 4e6, m4: 3e6, m5: 2e6, m6: 1e6, o: 5e6 };
+    for (const n of Object.keys(badges)) await lastWeek(n, badges[n], profits[n]);
     let st = (await as(c, U.m4, "select * from public.league_standings($1)", [LID])).rows;
     const line = st.filter((r) => r.relegation).map((r) => r.user_id).sort();
-    assert(JSON.stringify(line) === JSON.stringify([U.m1, U.m2].sort()), "moderatör son 3'teyse hat 2 kişi (1M ve 3M), yeni üyeler hesaba girmez");
+    assert(JSON.stringify(line) === JSON.stringify([U.m1, U.m2].sort()), "moderatör son 3'teyse hat 2 kişi (geçen hafta 1 ve 3 rozet; kârları yüksek olsa da), yeni üyeler hesaba girmez");
     assert(st.length === 12 && st.find((r) => r.user_id === U.o).is_owner, "sıralamada 12 üye ve moderatör işareti");
+    {
+      // bu haftanın sıralaması: rozet azalan, eşitlikte kâr azalan
+      const tw = "date_trunc('week', now() at time zone 'Europe/Istanbul')::date";
+      const setWeek = (n, b, p) => q(`update league set week_id = ${tw}, week_badges = $2, week_profit = $3 where user_id = $1`, [U[n], b, p]);
+      await setWeek("m3", 4, 100);
+      await setWeek("m4", 4, 900);
+      await setWeek("m5", 9, 0);
+      const order = (await as(c, U.m4, "select * from public.league_standings($1)", [LID])).rows.map((r) => r.user_id);
+      assert(order[0] === U.m5 && order[1] === U.m4 && order[2] === U.m3, "sıralama haftalık rozete göre, eşitlikte kâr");
+      const row = (await as(c, U.m4, "select * from public.league_standings($1)", [LID])).rows.find((r) => r.user_id === U.m5);
+      assert(Number(row.week_badges) === 9 && row.total_badges !== undefined && row.last_week_badges !== undefined, "sıralama rozet sütunlarını döner");
+    }
     assert(await fails(() => rpc("o", "kick_member", LID, U.m4)), "hat dışındaki üye çıkarılamaz");
     assert(await fails(() => rpc("m4", "kick_member", LID, U.m1)), "moderatör olmayan çıkaramaz");
     await rpc("o", "kick_member", LID, U.m1);
