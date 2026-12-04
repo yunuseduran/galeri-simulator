@@ -47,6 +47,9 @@ export const SECTOR_LABELS: Record<Sector, string> = {
   insaat: "İnşaat",
 };
 
+/** Meme olmayan kriptonun kendi eğilimi: oynaklık erimesini (vol²/2) dengeler + küçük pay (600 günlük simülasyonla ayarlandı) */
+const MARKET_CRYPTO_DRIFT = 0.0002;
+
 /** Derinlik çarpanı (denge simülasyonuyla ayarlandı) */
 const LIQ = 5;
 
@@ -54,7 +57,7 @@ const H = (key: string, name: string, emoji: string, start: number, sector: Sect
   key, name, emoji, kind: "hisse", start, vol, drift: 0.0003, fee: 0.004, desc, sector, beta, spread: risk === "spekulatif" ? 0.012 : 0.005, liquidity: liquidity * LIQ, risk,
 });
 const K = (key: string, name: string, emoji: string, start: number, vol: number, beta: number, liquidity: number, risk: AssetDef["risk"], desc: string, meme = false): AssetDef => ({
-  key, name, emoji, kind: "kripto", start, vol, drift: meme ? -0.002 : 0, fee: 0.01, desc, beta, spread: meme ? 0.03 : risk === "spekulatif" ? 0.02 : 0.01, liquidity: liquidity * LIQ, risk, meme,
+  key, name, emoji, kind: "kripto", start, vol, drift: meme ? -0.002 : MARKET_CRYPTO_DRIFT + 0.5 * (vol * vol + (beta * 0.03) ** 2), fee: 0.01, desc, beta, spread: meme ? 0.03 : risk === "spekulatif" ? 0.02 : 0.01, liquidity: liquidity * LIQ, risk, meme,
 });
 
 export const ASSETS: AssetDef[] = [
@@ -117,7 +120,6 @@ export const MARKET = {
   depegP: 0.002,
 };
 
-const RELIABILITY_ORDER: Reliability[] = ["kesin", "guclu", "soylenti"];
 export const RELIABILITY_LABEL: Record<Reliability, string> = { kesin: "Kesin", guclu: "Güçlü söylenti", soylenti: "Söylenti" };
 
 interface NewsTemplate {
@@ -132,7 +134,7 @@ const NEWS: NewsTemplate[] = [
   { kind: "bilanco", target: "hisse", dir: 1, text: "{varlik} beklentilerin üzerinde bilanço açıklayacak" },
   { kind: "bilanco", target: "hisse", dir: -1, text: "{varlik} zarar açıklamaya hazırlanıyor" },
   { kind: "ihale", target: "hisse", dir: 1, text: "{varlik} büyük bir kamu ihalesini kazanmak üzere" },
-  { kind: "ihale", target: "hisse", dir: -1, text: "{varlik} kritik ihaleyi kaybetti iddiası" },
+  { kind: "ihale", target: "hisse", dir: -1, text: "{varlik} kritik ihaleyi kaybetti" },
   { kind: "temettu", target: "hisse", dir: 1, text: "{varlik} yüksek temettü dağıtacak" },
   { kind: "dava", target: "hisse", dir: -1, text: "{varlik} hakkında rekabet soruşturması açılacak" },
   { kind: "yonetim", target: "hisse", dir: -1, text: "{varlik} genel müdürü istifa ediyor" },
@@ -151,11 +153,11 @@ const NEWS: NewsTemplate[] = [
   { kind: "konut", target: "sektor", sectors: ["insaat"], dir: 1, text: "Konut kredisi kampanyası başlıyor; {sektor} şirketleri sevinebilir" },
   { kind: "listeleme", target: "kripto", dir: 1, text: "{varlik} büyük bir borsada listelenecek" },
   { kind: "listeleme", target: "kripto", dir: -1, text: "{varlik} bir borsadan çıkarılıyor" },
-  { kind: "hack", target: "kripto", dir: -1, text: "{varlik} ağında güvenlik açığı bulunduğu iddiası" },
+  { kind: "hack", target: "kripto", dir: -1, text: "{varlik} ağında güvenlik açığı bulundu" },
   { kind: "balina", target: "kripto", dir: -1, text: "Büyük bir {varlik} cüzdanı satışa hazırlanıyor" },
   { kind: "guncelleme", target: "kripto", dir: 1, text: "{varlik} ağ güncellemesi yaklaşıyor; ilgi artıyor" },
   { kind: "unlu", target: "kripto", dir: 1, text: "Ünlü bir iş insanı {varlik} aldığını ima etti" },
-  { kind: "duzenleme", target: "kripto", dir: -1, text: "Kripto düzenlemesi sertleşiyor; {varlik} tedirgin" },
+  { kind: "duzenleme", target: "kripto", dir: -1, text: "Kripto düzenlemesi sertleşiyor; {varlik} yatırımcıları tedirgin" },
   { kind: "etf", target: "kripto", dir: 1, text: "{varlik} fonuna onay çıkabilir" },
 ];
 
@@ -201,8 +203,10 @@ export function ensureExchange(ex: ExchangeState | undefined, day = 1): Exchange
   e.holdings = e.holdings ?? {};
   for (const a of ASSETS) {
     if (e.prices[a.key] === undefined) {
-      e.prices[a.key] = a.start;
-      e.history[a.key] = [a.start];
+      // sabit coin, eski kayıtta yükselmiş dolardan başlar (bedava fark kapanması olmasın)
+      const p0 = a.key === "LRS" && e.prices.USD ? e.prices.USD : a.start;
+      e.prices[a.key] = p0;
+      e.history[a.key] = [p0];
     }
     e.history[a.key] = e.history[a.key] ?? [e.prices[a.key]];
   }
@@ -222,9 +226,7 @@ export function carMarketSignal(mods: MarketModifier[], day: number): number {
   return active.reduce((s, m) => s + (m.factor - 1), 0) / active.length;
 }
 
-let newsSeq = 0;
-
-function makeNews(ex: ExchangeState, day: number, rnd: Rnd): MarketNews {
+function makeNews(day: number, idx: number, rnd: Rnd): MarketNews {
   const tpl = pickR(rnd, NEWS);
   const reliability = weighted(rnd, MARKET.reliabilityP);
   let assetKey: string | undefined;
@@ -245,9 +247,8 @@ function makeNews(ex: ExchangeState, day: number, rnd: Rnd): MarketNews {
   const [lo, hi] = MARKET.newsMag[kind];
   const magnitude = rangeR(rnd, lo, hi) * (sector ? 0.7 : 1);
   const text = tpl.text.replace("{varlik}", name).replace("{sektor}", name);
-  void ex;
   return {
-    id: `nw${day}_${++newsSeq}_${Math.floor(rnd() * 1e6)}`,
+    id: `nw${day}_${idx}`,
     day,
     resolveDay: day + 1,
     assetKey,
@@ -273,6 +274,8 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
   const out: string[] = [];
   const day = ctx.day;
   ensureExchange(ex, day);
+  ex.dayVolume = {}; // gün içi işlem hacmi (kayma) yeni günde sıfırlanır
+  ex.relistDay = ex.relistDay ?? {};
 
   // 1) hava
   if (day >= ex.regimeUntilDay) {
@@ -303,13 +306,14 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
     addEffect(n, n.cameTrue ? n.direction * (n.magnitude - pre) : -n.direction * (pre + n.magnitude * MARKET.denyKick));
   }
 
-  // araba piyasası değişimi: otomotiv için kesin haber, aynı gün etkili
+  // araba piyasasında yeni olay: otomotiv için kesin haber, aynı gün etkili.
+  // Olay biterken (sinyal sıfıra dönerken) haber ve sıçrama yok: bitiş günü önceden bilindiği için.
   const lastCar = ex.lastCarMarket ?? 0;
-  if (Math.abs(ctx.carMarket - lastCar) >= 0.03) {
+  if (Math.abs(ctx.carMarket) - Math.abs(lastCar) >= 0.03) {
     const up = ctx.carMarket > lastCar;
     const mag = Math.min(0.08, Math.abs(ctx.carMarket - lastCar) * 0.4);
     const n: MarketNews = {
-      id: `nwcar${day}_${++newsSeq}`,
+      id: `nwcar${day}`,
       day,
       resolveDay: day,
       sector: "otomotiv",
@@ -329,7 +333,7 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
   // yeni haberler (çıktığı gün kısmen fiyatlanır)
   const count = weighted(rnd, { "0": MARKET.newsPerDay[0], "1": MARKET.newsPerDay[1], "2": MARKET.newsPerDay[2] });
   for (let i = 0; i < Number(count); i++) {
-    const n = makeNews(ex, day, rnd);
+    const n = makeNews(day, i, rnd);
     addEffect(n, n.direction * MARKET.prePrice * n.magnitude * MARKET.trueP[n.reliability]);
     ex.news.push(n);
   }
@@ -339,6 +343,20 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
   // 4) fiyatlar
   const usd = ex.prices.USD;
   for (const a of ASSETS) {
+    // yeniden yapılanma: çöküşten 10 gün sonra eski hisseler silinir, varlık taze fiyatla döner
+    const relist = ex.relistDay[a.key];
+    if (relist !== undefined && day >= relist) {
+      const held = ex.holdings[a.key];
+      delete ex.holdings[a.key];
+      delete ex.relistDay[a.key];
+      const fresh = roundPrice(a.start * rangeR(rnd, 0.6, 1));
+      ex.prices[a.key] = fresh;
+      ex.history[a.key] = [fresh];
+      out.push(
+        `♻️ ${a.emoji} ${a.name} yeniden yapılandırıldı ve tekrar işlem görüyor.${held ? ` Elinizdeki ${held.qty.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} adet değersiz sayıldı.` : ""}`
+      );
+      continue;
+    }
     const prev = ex.prices[a.key];
     let r: number;
     if (a.key === "LRS") {
@@ -360,14 +378,20 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
     r = Math.max(-0.5, Math.min(0.5, r));
     let next = prev * (1 + r);
 
-    // riskler: konkordato (spekülatif hisse, ayıda ve düşükken), meme sıfırlanması
-    if (a.kind === "hisse" && a.risk === "spekulatif" && reg === "ayi" && next < a.start * MARKET.bankruptcyBelow && rnd() < MARKET.bankruptcyP) {
+    // riskler: konkordato (spekülatif hisse, ayıda ve düşükken), meme sıfırlanması. Çöken varlık
+    // 10 gün çöküş fiyatından işlem görür (çıkmak isteyen çıkar), sonra yeniden yapılanır.
+    let crashed = false;
+    const pending = ex.relistDay[a.key] !== undefined;
+    if (!pending && a.kind === "hisse" && a.risk === "spekulatif" && reg === "ayi" && next < a.start * MARKET.bankruptcyBelow && rnd() < MARKET.bankruptcyP) {
       next *= 1 - rangeR(rnd, 0.85, 0.95);
-      out.push(`💥 ${a.emoji} ${a.name} konkordato ilan etti! Hisse çöktü.`);
-    } else if (a.meme && rnd() < MARKET.rugP) {
+      crashed = true;
+      out.push(`💥 ${a.emoji} ${a.name} konkordato ilan etti! Hisse çöktü; 10 gün sonra yeniden yapılanacak, eski hisseler silinecek.`);
+    } else if (!pending && a.meme && rnd() < MARKET.rugP) {
       next *= 1 - rangeR(rnd, 0.9, 0.98);
-      out.push(`💥 ${a.emoji} ${a.name} kurucuları kayboldu: coin sıfırlandı!`);
+      crashed = true;
+      out.push(`💥 ${a.emoji} ${a.name} kurucuları kayboldu: coin sıfırlandı! 10 gün sonra yeni ekiple yeniden başlayacak, eski coinler silinecek.`);
     }
+    if (crashed) ex.relistDay[a.key] = day + 10;
 
     next = roundPrice(Math.max(0.01, next));
     ex.prices[a.key] = next;
@@ -376,26 +400,40 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
     if (h.length > 30) h.shift();
     ex.history[a.key] = h;
     const chg = next / prev - 1;
-    if (a.key !== "LRS" && Math.abs(chg) >= (a.kind === "kripto" ? 0.15 : a.kind === "hisse" ? 0.08 : 0.03) && Math.abs(chg) < 0.85) {
+    if (!crashed && a.key !== "LRS" && Math.abs(chg) >= (a.kind === "kripto" ? 0.15 : a.kind === "hisse" ? 0.08 : 0.03)) {
       out.push(chg > 0 ? `📈 ${a.emoji} ${a.name} fırladı: %${Math.round(chg * 100)} yükseldi!` : `📉 ${a.emoji} ${a.name} sert düştü: %${Math.round(-chg * 100)}`);
     }
   }
   return out;
 }
 
-/** Alış: tutar (komisyon dahil) karşılığı alınacak adet; fiyat = orta × (1 + fark/2) × (1 + kayma) */
-export function buyQuote(a: AssetDef, mid: number, amount: number): { qty: number; avgPrice: number; impactPct: number; fee: number } {
-  const fee = amount * a.fee;
-  const net = Math.max(0, amount - fee);
-  const impactPct = Math.min(0.2, (0.5 * net) / a.liquidity);
-  const avgPrice = mid * (1 + a.spread / 2) * (1 + impactPct);
-  const qty = avgPrice > 0 ? Math.floor((net / avgPrice) * 10000) / 10000 : 0;
-  return { qty, avgPrice, impactPct, fee };
+/** [u, u+n] hacim aralığındaki ortalama kayma: anlık kayma x/derinlik, en çok %20 (birikimli, bölmeye dayanıklı) */
+function avgImpact(a: AssetDef, used: number, n: number): number {
+  const L = a.liquidity;
+  const cap = 0.2;
+  const area = (x: number) => (x <= cap * L ? (x * x) / (2 * L) : (cap * cap * L) / 2 + cap * (x - cap * L));
+  if (n <= 0) return Math.min(cap, used / L);
+  return (area(used + n) - area(used)) / n;
 }
 
-/** Satış: adet karşılığı eline geçecek tutar; fiyat = orta × (1 − fark/2) × (1 − kayma) */
-export function sellQuote(a: AssetDef, mid: number, qty: number): { proceeds: number; avgPrice: number; impactPct: number; fee: number } {
-  const impactPct = Math.min(0.2, (0.5 * qty * mid) / a.liquidity);
+/**
+ * Alış: en çok `amount` ₺ (komisyon dahil) ile alınacak adet; fiyat = orta × (1 + fark/2) × (1 + kayma).
+ * Kayma o gün o varlıkta yapılmış işlemlerle (`used`, ₺) birikir: emir bölmek kaymadan kaçırmaz.
+ * `cost` gerçekten ödenen tutardır (adet 4 haneye yuvarlandığı için `amount`'tan az olabilir).
+ */
+export function buyQuote(a: AssetDef, mid: number, amount: number, used = 0): { qty: number; avgPrice: number; impactPct: number; fee: number; cost: number } {
+  const net = Math.max(0, amount / (1 + a.fee));
+  const impactPct = avgImpact(a, used, net);
+  const avgPrice = mid * (1 + a.spread / 2) * (1 + impactPct);
+  const qty = avgPrice > 0 ? Math.floor((net / avgPrice) * 10000) / 10000 : 0;
+  const gross = qty * avgPrice;
+  const fee = gross * a.fee;
+  return { qty, avgPrice, impactPct, fee, cost: Math.min(amount, Math.ceil(gross + fee)) };
+}
+
+/** Satış: adet karşılığı eline geçecek tutar; fiyat = orta × (1 − fark/2) × (1 − kayma), kayma gün içi hacimle birikir */
+export function sellQuote(a: AssetDef, mid: number, qty: number, used = 0): { proceeds: number; avgPrice: number; impactPct: number; fee: number } {
+  const impactPct = avgImpact(a, used, qty * mid);
   const avgPrice = mid * (1 - a.spread / 2) * (1 - impactPct);
   const gross = qty * avgPrice;
   const fee = gross * a.fee;

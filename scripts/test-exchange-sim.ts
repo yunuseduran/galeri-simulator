@@ -31,20 +31,39 @@ const RUNS = Number(process.env.SIM_RUNS ?? 2000);
 class Book {
   cash = START;
   pos = new Map<string, { qty: number; day: number }>();
-  constructor(private ex: ExchangeState) {}
+  /** Bu stratejinin gün içi hacmi (oyundaki gibi birikir) */
+  vol = new Map<string, number>();
+  volDay = 0;
+  constructor(private ex: ExchangeState, private chunks = 1) {}
+  private used(key: string, day: number) {
+    if (day !== this.volDay) {
+      this.vol.clear();
+      this.volDay = day;
+    }
+    return this.vol.get(key) ?? 0;
+  }
   buy(key: string, amount: number, day: number) {
     amount = Math.min(amount, this.cash);
     if (amount < 100) return;
-    const q = buyQuote(assetDef(key), this.ex.prices[key], amount);
+    // emir bölme: aynı tutarı parçalara ayırarak gönder
+    for (let i = 0; i < this.chunks; i++) this.buyOne(key, amount / this.chunks, day);
+  }
+  private buyOne(key: string, amount: number, day: number) {
+    const q = buyQuote(assetDef(key), this.ex.prices[key], amount, this.used(key, day));
     if (q.qty <= 0) return;
-    this.cash -= amount;
+    this.vol.set(key, this.used(key, day) + q.cost);
+    this.cash -= q.cost;
     const p = this.pos.get(key);
     this.pos.set(key, { qty: (p?.qty ?? 0) + q.qty, day: p?.day ?? day });
   }
-  sell(key: string) {
+  sell(key: string, day = this.volDay) {
     const p = this.pos.get(key);
     if (!p) return;
-    this.cash += sellQuote(assetDef(key), this.ex.prices[key], p.qty).proceeds;
+    const part = p.qty / this.chunks;
+    for (let i = 0; i < this.chunks; i++) {
+      this.cash += sellQuote(assetDef(key), this.ex.prices[key], part, this.used(key, day)).proceeds;
+      this.vol.set(key, this.used(key, day) + part * this.ex.prices[key]);
+    }
     this.pos.delete(key);
   }
   sellAll() {
@@ -60,8 +79,8 @@ const MEMES = ["DGK", "PPK", "MTV"];
 const TRADABLE = ASSETS.map((a) => a.key);
 const firstOfSector = (sector: string) => ASSETS.find((a) => a.sector === sector)!.key;
 
-type Strat = "rastgele" | "dusen" | "altut" | "meme" | "haber" | "doviz";
-const results: Record<Strat, number[]> = { rastgele: [], dusen: [], altut: [], meme: [], haber: [], doviz: [] };
+type Strat = "rastgele" | "dusen" | "altut" | "meme" | "haber" | "doviz" | "haberHepsi" | "arabaBitis";
+const results: Record<Strat, number[]> = { rastgele: [], dusen: [], altut: [], meme: [], haber: [], doviz: [], haberHepsi: [], arabaBitis: [] };
 let bankruptcies = 0;
 let rugs = 0;
 
@@ -77,6 +96,9 @@ for (let run = 0; run < RUNS; run++) {
     meme: new Book(ex),
     haber: new Book(ex),
     doviz: new Book(ex),
+    // istismar denemeleri: tüm nakitle haber, 10 parçaya bölünmüş emirle; araba olayı bitişine oynama
+    haberHepsi: new Book(ex, 10),
+    arabaBitis: new Book(ex, 10),
   };
   for (const k of STOCKS) B.altut.buy(k, START / STOCKS.length, 1);
   for (const k of MEMES) B.meme.buy(k, START / MEMES.length, 1);
@@ -86,13 +108,20 @@ for (let run = 0; run < RUNS; run++) {
   let car = 0;
   let carUntil = 0;
   const newsSell = new Map<string, number>(); // varlık → satış günü
+  const newsSellAll = new Map<string, number>();
   for (let day = 2; day <= DAYS; day++) {
+    // araba olayının son günü: durgunluktaysa otomotiv al, ertesi gün sat (bitiş günü defterde görünür)
+    for (const k of [...B.arabaBitis.pos.keys()]) B.arabaBitis.sell(k, day);
+    if (car < 0 && day === carUntil) for (const k of ["OTOS", "LSTK"]) B.arabaBitis.buy(k, B.arabaBitis.cash / 2, day);
     if (day > carUntil) car = 0;
     if (mrnd() < 0.18) {
       car = (mrnd() < 0.5 ? 1 : -1) * (0.06 + mrnd() * 0.09);
       carUntil = day + 2 + Math.floor(mrnd() * 3);
     }
     const prev = { ...ex.prices };
+    // yeniden yapılanan varlıkta eski pozisyonlar silinir (oyundaki gibi)
+    const relisting = Object.entries(ex.relistDay ?? {}).filter(([, d]) => d <= day).map(([k]) => k);
+    for (const b of Object.values(B)) for (const k of relisting) b.pos.delete(k);
     for (const t of stepExchange(ex, { day, carMarket: car }, mrnd)) {
       if (t.includes("konkordato")) bankruptcies++;
       if (t.includes("sıfırlandı")) rugs++;
@@ -117,6 +146,20 @@ for (let run = 0; run < RUNS; run++) {
       if (d <= day) {
         B.haber.sell(k);
         newsSell.delete(k);
+      }
+    }
+    for (const [k, d] of [...newsSellAll]) {
+      if (d <= day) {
+        B.haberHepsi.sell(k, day);
+        newsSellAll.delete(k);
+      }
+    }
+    for (const n of ex.news) {
+      if (n.day !== day || n.resolved || n.direction < 0 || (n.reliability !== "kesin" && n.reliability !== "guclu")) continue;
+      const key = n.assetKey ?? firstOfSector(n.sector!);
+      if (!B.haberHepsi.pos.has(key) && B.haberHepsi.cash > 1000) {
+        B.haberHepsi.buy(key, B.haberHepsi.cash, day);
+        newsSellAll.set(key, n.resolveDay);
       }
     }
     for (const n of ex.news) {
@@ -156,7 +199,34 @@ const memeBad = results.meme.filter((x) => x < -0.5).length / RUNS;
 assert(m("meme") < 0 && memeBad >= 0.25, `meme kumarı: ortalama < 0 (${f(m("meme"))}), ≥%25 oyunda −%50'den kötü (${f(memeBad)})`);
 assert(m("haber") >= 0.03 && m("haber") <= 0.2 && m("haber") > m("altut"), `haber takipçisi +%3…+%20 ve al-tuttan iyi: ${f(m("haber"))}`);
 assert(m("doviz") >= 0 && m("doviz") <= 0.09, `döviz/altın 0…+%9: ${f(m("doviz"))}`);
-assert((Object.keys(results) as Strat[]).every((s) => m(s) <= 0.25), "hiçbir strateji ortalamada +%25'i geçmez");
+assert((Object.keys(results) as Strat[]).every((s) => m(s) <= 0.25), "hiçbir strateji (bölünmüş emirle tüm nakit dahil) ortalamada +%25'i geçmez");
+assert(m("arabaBitis") <= 0.03, `araba olayı bitişine oynamak kazandırmaz (≤ +%3): ${f(m("arabaBitis"))}`);
+
+// ---- uzun vade: 300 piyasa × 600 gün ----
+{
+  const lr = mulberry32(600);
+  const ratio: Record<string, number[]> = { BTK: [], ETR: [], ANAH: [], GNSM: [] };
+  let memeFloor = 0;
+  let memeTotal = 0;
+  let crashes = 0;
+  const N = Math.max(50, Math.round(RUNS / 7));
+  for (let run = 0; run < N; run++) {
+    const ex = initialExchange(1);
+    for (let day = 2; day <= 600; day++) {
+      for (const t of stepExchange(ex, { day, carMarket: 0 }, lr)) if (t.includes("konkordato")) crashes++;
+    }
+    for (const k of Object.keys(ratio)) ratio[k].push(ex.prices[k] / assetDef(k).start);
+    for (const k of MEMES) {
+      memeTotal++;
+      if (ex.prices[k] <= assetDef(k).start * 0.02) memeFloor++;
+    }
+  }
+  for (const k of Object.keys(ratio)) console.log(`  600 gün ${k.padEnd(4)} medyan ×${pct(ratio[k], 0.5).toFixed(2)}`);
+  console.log(`  600 gün meme tabanda: ${f(memeFloor / memeTotal)}, konkordato/piyasa ${(crashes / N).toFixed(2)}`);
+  assert(["BTK", "ETR", "ANAH"].every((k) => pct(ratio[k], 0.5) >= 0.5 && pct(ratio[k], 0.5) <= 3), "600 günde büyük varlıklar erimez ya da uçmaz (medyan ×0,5–×3)");
+  assert(memeFloor / memeTotal <= 0.2, "600 günde meme coinler çoğunlukla tabanda kalmaz (yeniden başlar)");
+  assert(crashes / N <= 2, "600 günde konkordato sıklığı makul (≤ 2)");
+}
 assert(bankruptcies / RUNS >= 0.1 && bankruptcies / RUNS <= 0.6, `konkordato sıklığı 0,1–0,6: ${(bankruptcies / RUNS).toFixed(2)}`);
 assert(rugs / RUNS >= 0.3 && rugs / RUNS <= 1.2, `meme sıfırlanma sıklığı 0,3–1,2: ${(rugs / RUNS).toFixed(2)}`);
 console.log(process.exitCode ? "\nBAŞARISIZ" : "\nTÜM TESTLER GEÇTİ");

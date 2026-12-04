@@ -66,6 +66,7 @@ function mulberry32(seed: number) {
   for (let i = 0; i < 2000; i++) {
     const ex = initialExchange();
     ex.prices.GNSM = g.start * 0.05;
+    ex.relistDay = { GNSM: 9999 }; // zaten çökmüş, yeniden yapılanma uzakta: yalnız fiyat hareketi ölçülür
     for (let d = 0; d < 30; d++) {
       ex.regime = "ayi";
       ex.regimeUntilDay = 999;
@@ -161,6 +162,56 @@ function mulberry32(seed: number) {
   let d = s0;
   for (let i = 0; i < 200; i++) d = applyAction(d, { type: "END_DAY" });
   assert(d.exchange.news.length <= 10 && ASSETS.every((a) => d.exchange.prices[a.key] >= 0.01), "200 gün: haber listesi budanır, fiyatlar ≥ 0,01");
+}
+
+// ---- inceleme düzeltmeleri ----
+{
+  // emir bölmek kaymayı azaltmaz (gün içi hacim birikir)
+  let one = JSON.parse(JSON.stringify(s0)) as GameState;
+  one.money = 50_000_000;
+  let ten = JSON.parse(JSON.stringify(one)) as GameState;
+  one = applyAction(one, { type: "EX_BUY", key: "DGK", amount: 5_000_000 });
+  for (let i = 0; i < 10; i++) ten = applyAction(ten, { type: "EX_BUY", key: "DGK", amount: 500_000 });
+  const q1 = one.exchange.holdings.DGK.qty, q10 = ten.exchange.holdings.DGK.qty;
+  assert(q10 <= q1 * 1.01, `emir bölmek kaymadan kaçırmaz (tek ${q1}, on parça ${q10})`);
+  const next = applyAction(ten, { type: "END_DAY" });
+  assert(Object.keys(next.exchange.dayVolume ?? {}).length === 0, "gün içi hacim gün sonunda sıfırlanır");
+
+  // araba piyasası haberi yalnız yeni olayda, bitişte değil
+  const e1 = initialExchange();
+  stepExchange(e1, { day: 2, carMarket: 0.1 }, mulberry32(3));
+  const n1 = e1.news.filter((n) => n.kind === "araba-piyasasi").length;
+  stepExchange(e1, { day: 3, carMarket: 0 }, mulberry32(4));
+  const n2 = e1.news.filter((n) => n.kind === "araba-piyasasi" && n.day === 3).length;
+  assert(n1 === 1 && n2 === 0, "araba piyasası haberi olay başlarken çıkar, biterken çıkmaz");
+
+  // eski kayda eklenen LiraStabil dolardan başlar
+  const leg = { prices: { USD: 58 }, history: { USD: [58] }, holdings: {} } as unknown as ExchangeState;
+  assert(ensureExchange(leg, 300).prices.LRS === 58, "eski kayda eklenen LRS doların fiyatıyla başlar");
+
+  // çöken varlık yeniden yapılanır: tekrar tekrar batmaz, sonsuza dek tabanda kalmaz
+  const e2 = initialExchange();
+  e2.holdings.GNSM = { qty: 100, cost: 900 };
+  e2.prices.GNSM = assetDef("GNSM").start * 0.3;
+  e2.regime = "ayi";
+  e2.regimeUntilDay = 999;
+  const r3 = mulberry32(5);
+  let crashes = 0;
+  let relisted = false;
+  for (let d = 2; d < 200; d++) {
+    const out = stepExchange(e2, { day: d, carMarket: 0 }, r3);
+    crashes += out.filter((x) => x.includes("konkordato")).length;
+    if (out.some((x) => x.includes("yeniden"))) relisted = true;
+    e2.regime = "ayi";
+    e2.regimeUntilDay = 999;
+  }
+  assert(crashes >= 1 && relisted && !e2.holdings.GNSM, `konkordato sonrası yeniden yapılanma, eski hisseler silinir (${crashes} konkordato)`);
+
+  // küçük alımda kuruş kaybı yok: yalnız alınan miktarın bedeli düşer
+  const tiny = applyAction(s0, { type: "EX_BUY", key: "BTK", amount: 400 });
+  const spent = s0.money - tiny.money;
+  const hq = tiny.exchange.holdings.BTK?.qty ?? 0;
+  assert(hq > 0 && spent <= Math.ceil(hq * tiny.exchange.prices.BTK * 1.03), `küçük alımda yalnız alınan miktar ödenir (${spent} ₺)`);
 }
 
 // İhracat

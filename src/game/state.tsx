@@ -854,17 +854,19 @@ function reducer(state: GameState, action: Action): GameState {
       const a = assetDef(action.key);
       const amount = Math.floor(action.amount);
       if (amount < 100 || s.money < amount) return state;
-      const q = buyQuote(a, s.exchange.prices[a.key], amount);
+      const vol = (s.exchange.dayVolume = s.exchange.dayVolume ?? {});
+      const q = buyQuote(a, s.exchange.prices[a.key], amount, vol[a.key] ?? 0);
       const qty = q.qty;
       if (qty <= 0) return state;
-      s.money -= amount;
+      s.money -= q.cost;
+      vol[a.key] = (vol[a.key] ?? 0) + q.cost;
       const h = s.exchange.holdings[a.key] ?? { qty: 0, cost: 0 };
       h.qty = Math.round((h.qty + qty) * 10000) / 10000;
-      h.cost += amount;
+      h.cost += q.cost;
       s.exchange.holdings[a.key] = h;
       log(s, {
-        text: `${a.emoji} ${a.name}: ${qty} adet alındı (${fmtMoney(amount)}, ortalama ${q.avgPrice.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} ₺).`,
-        amount: -amount,
+        text: `${a.emoji} ${a.name}: ${qty.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} adet alındı (${fmtMoney(q.cost)}, ortalama ${q.avgPrice.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} ₺).`,
+        amount: -q.cost,
         kind: "gider",
       });
       addXp(s, 3);
@@ -879,7 +881,9 @@ function reducer(state: GameState, action: Action): GameState {
       const frac = Math.min(1, Math.max(0.01, action.fraction));
       const qty = frac >= 1 ? h.qty : Math.floor(h.qty * frac * 10000) / 10000;
       if (qty <= 0) return state;
-      const proceeds = sellQuote(a, s.exchange.prices[a.key], qty).proceeds;
+      const vol = (s.exchange.dayVolume = s.exchange.dayVolume ?? {});
+      const proceeds = sellQuote(a, s.exchange.prices[a.key], qty, vol[a.key] ?? 0).proceeds;
+      vol[a.key] = (vol[a.key] ?? 0) + qty * s.exchange.prices[a.key];
       const costPart = h.cost * (qty / h.qty);
       const pnl = Math.round(proceeds - costPart);
       s.money += proceeds;
@@ -889,7 +893,7 @@ function reducer(state: GameState, action: Action): GameState {
       h.cost -= costPart;
       if (h.qty <= 0) delete s.exchange.holdings[a.key];
       log(s, {
-        text: `${a.emoji} ${a.name}: ${qty} adet satıldı. ${pnl >= 0 ? "Borsa kârı" : "Borsa zararı"}: ${fmtMoney(pnl)}`,
+        text: `${a.emoji} ${a.name}: ${qty.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} adet satıldı. ${pnl >= 0 ? "Borsa kârı" : "Borsa zararı"}: ${fmtMoney(pnl)}`,
         amount: proceeds,
         kind: pnl >= 0 ? "gelir" : "uyari",
       });

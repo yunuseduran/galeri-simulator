@@ -146,9 +146,9 @@ export function Exchange() {
       </div>
 
       {kind === "hisse" && (
-        <div className="chip-row" role="tablist" aria-label="Sektör">
+        <div className="chip-row" role="group" aria-label="Sektör filtresi">
           {(["tum", ...Object.keys(SECTOR_LABELS)] as (Sector | "tum")[]).map((s) => (
-            <button key={s} className={`chip ${sector === s ? "active" : ""}`} onClick={() => setSector(s)}>
+            <button key={s} className={`chip ${sector === s ? "active" : ""}`} aria-pressed={sector === s} onClick={() => setSector(s)}>
               {s === "tum" ? "Tümü" : SECTOR_LABELS[s]}
             </button>
           ))}
@@ -164,9 +164,11 @@ export function Exchange() {
           const hold = ex.holdings[a.key];
           const value = hold ? hold.qty * mid : 0;
           const hp = hold ? value - hold.cost : 0;
-          const exit = hold ? sellQuote(a, mid, hold.qty).proceeds : 0;
+          const used = ex.dayVolume?.[a.key] ?? 0;
+          const exit = hold ? sellQuote(a, mid, hold.qty, used).proceeds : 0;
+          const relistIn = ex.relistDay?.[a.key] !== undefined ? ex.relistDay[a.key] - state.day : null;
           const amount = amounts[a.key] ?? 50000;
-          const q = buyQuote(a, mid, amount);
+          const q = buyQuote(a, mid, amount, used);
           const risk = RISK_LABEL[a.risk];
           return (
             <div className="card asset-card" key={a.key} ref={(el) => (cardRefs.current[a.key] = el)}>
@@ -179,6 +181,9 @@ export function Exchange() {
               <div className="row" style={{ gap: 6, margin: "2px 0 4px", flexWrap: "wrap" }}>
                 {a.sector && <span className="tag">{SECTOR_LABELS[a.sector]}</span>}
                 <span className={`tag ${risk.cls}`}>{risk.text}</span>
+                {relistIn !== null && (
+                  <span className="tag red">♻️ {relistIn} gün sonra yeniden yapılanma — eldeki silinir</span>
+                )}
               </div>
               <div className="row between" style={{ margin: "4px 0" }}>
                 <span className="price">{fmtPrice(mid)}</span>
@@ -188,16 +193,16 @@ export function Exchange() {
               </div>
               <div className="quote-row">
                 <span>
-                  Alış <strong>{fmtPrice(mid * (1 + a.spread / 2))}</strong>
+                  Alırsan <strong>{fmtPrice(mid * (1 + a.spread / 2))}</strong>
                 </span>
                 <span>
-                  Satış <strong>{fmtPrice(mid * (1 - a.spread / 2))}</strong>
+                  Satarsan <strong>{fmtPrice(mid * (1 - a.spread / 2))}</strong>
                 </span>
               </div>
               <div className="sub">{a.desc}</div>
               {hold && (
                 <div style={{ fontSize: 13, marginBottom: 6 }}>
-                  Elinizde: <strong>{hold.qty}</strong> adet · {fmtMoney(Math.round(value))}{" "}
+                  Elinizde: <strong>{hold.qty.toLocaleString("tr-TR", { maximumFractionDigits: 4 })}</strong> adet · {fmtMoney(Math.round(value))}{" "}
                   <span style={{ color: hp >= 0 ? "var(--green)" : "var(--red)" }}>
                     ({hp >= 0 ? "+" : "−"}
                     {fmtMoney(Math.round(Math.abs(hp)))})
@@ -241,10 +246,10 @@ export function Exchange() {
                 )}
               </div>
               <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
-                ≈ {q.qty.toLocaleString("tr-TR")} adet · ortalama {fmtPrice(q.avgPrice)} · komisyon %{(a.fee * 100).toFixed(1)}
+                ≈ {q.qty.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} adet · ortalama {fmtPrice(q.avgPrice)} · komisyon %{(a.fee * 100).toFixed(1)}
               </div>
               {q.impactPct > 0.01 && (
-                <div className="slip-warn">⚠️ Bu tutar fiyatı %{(q.impactPct * 100).toFixed(1)} kaydırır — daha küçük parçalarla al.</div>
+                <div className="slip-warn">⚠️ Bu tutar fiyatı ortalama %{(q.impactPct * 100).toFixed(1)} kaydırır (bugünkü işlemler dahil). Daha küçük tutar ya da başka gün dene.</div>
               )}
             </div>
           );

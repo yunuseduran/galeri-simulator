@@ -230,6 +230,10 @@ export interface ExchangeState {
   news: MarketNews[];
   /** Dünkü araba piyasası sinyali (otomotiv haberini tetiklemek için) */
   lastCarMarket?: number;
+  /** Bugün varlık başına işlem hacmi (₺); kayma birikimli hesaplanır */
+  dayVolume?: Record<string, number>;
+  /** Çöken varlığın yeniden yapılanacağı gün */
+  relistDay?: Record<string, number>;
 }
 
 /** Yurt dışı alıcıdan gelen ihracat talebi */
