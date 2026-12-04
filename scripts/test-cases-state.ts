@@ -156,3 +156,43 @@ assert(applyAction(active, { type: "SENET_SUE", noteId: "n1" }) === active, "gec
 }
 
 console.log(process.exitCode ? "\nBAŞARISIZ" : "\nTÜM TESTLER GEÇTİ");
+
+// ---- inceleme düzeltmeleri ----
+import { dailyCustomers } from "../src/game/customers";
+import { settlementAmount } from "../src/game/cases";
+{
+  // göç yalnız eski kayıtta: kısa yoldaki araç yeniden yüklemede dosyaya dönüşmez
+  const s = clone(s0);
+  const car = generateListing(s.day, 34).car;
+  s.inventory = [{ car, boughtPrice: 1, boughtDay: 1, totalSpent: 1, askingPrice: 1, legal: "haciz", legalDeadline: s.day + 1 }];
+  s.cases = [];
+  const m = migrateSave(clone(s))!;
+  assert(m.cases.length === 0 && m.inventory[0].legalDeadline === s.day + 1, "göç yeni kayıtta kısa yoldaki aracı değiştirmez");
+}
+{
+  // avukat deneyimi yalnız kazanılan davada
+  const s = clone(bought);
+  s.staff = [{ id: "a", name: "Av", role: "avukat", weeklySalary: 1, hiredDay: 1 }];
+  let d = s;
+  while (d.day <= carCase!.hearingDay) d = applyAction(d, { type: "END_DAY" });
+  assert(d.lawyerXp === 0, "gıyabi kayıp avukata deneyim kazandırmaz");
+}
+{
+  // davalı araca müşteri gelmez
+  const s = clone(bought);
+  s.inventory[0].inTransitUntilDay = undefined;
+  let n = 0;
+  for (let i = 0; i < 30; i++) n += dailyCustomers(s).filter((c) => c.carId === carId).length;
+  const ctrl = clone(s);
+  ctrl.cases = [];
+  let m = 0;
+  for (let i = 0; i < 30; i++) m += dailyCustomers(ctrl).filter((c) => c.carId === carId).length;
+  assert(n === 0 && m > 0, `davası süren araca müşteri gelmez (davasız: ${m})`);
+}
+{
+  // senet uzlaşması kalan borcu aşmaz
+  const s = withNote(s0, { remaining: 700, status: "gecikmis" });
+  const nc = { ...noteCase!, strength: 100, noteId: "n1" };
+  const amt = settlementAmount(s, nc);
+  assert(amt > 0 && amt <= 700, `senet uzlaşması kalanı aşmaz (${amt})`);
+}

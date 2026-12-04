@@ -246,7 +246,7 @@ export function settlementAmount(s: GameState, c: LegalCase): number {
   if (c.kind === "senet") {
     const n = s.notes.find((x) => x.id === c.noteId);
     const remaining = n ? n.remaining : c.baseAmount;
-    return round1000(remaining * (0.5 + 0.3 * k));
+    return Math.min(remaining, Math.max(100, Math.round((remaining * (0.5 + 0.3 * k)) / 100) * 100));
   }
   return round1000(c.baseAmount * (1.0 - 0.4 * k));
 }

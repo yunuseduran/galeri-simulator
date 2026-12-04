@@ -79,7 +79,7 @@ export function Lawyer() {
       </div>
       {openCases.length === 0 ? (
         <div className="empty" style={{ padding: 16 }}>
-          Açık dava yok. Haczli/rehinli araç alırsan ya da senedin ödenmezse dosya açılır; delil topla, duruşmada savun.
+          Açık dava yok. Hacizli/rehinli araç alırsan ya da senedin ödenmezse dosya açılır; delil topla, duruşmada savun.
         </div>
       ) : (
         <div className="grid" style={{ marginBottom: 14 }}>

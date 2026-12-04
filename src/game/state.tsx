@@ -324,7 +324,7 @@ function closeCase(s: GameState, c: LegalCase, r: HearingResult, prefix = ""): v
   c.outcomeText = prefix + r.text;
   c.closedDay = s.day;
   s.reputation = Math.max(0, Math.min(100, s.reputation + r.reputation));
-  if (hasLawyer(s)) s.lawyerXp = (s.lawyerXp ?? 0) + 1;
+  if (hasLawyer(s) && r.status === "kazanildi") s.lawyerXp = (s.lawyerXp ?? 0) + 1;
   let amount = r.money;
   if (c.kind === "arac") {
     if (r.status === "kaybedildi") {
@@ -942,7 +942,7 @@ function reducer(state: GameState, action: Action): GameState {
 
     case "CASE_SETTLE_EARLY": {
       const c = state.cases.find((x) => x.id === action.caseId);
-      if (!c || c.status !== "acik" || state.day < c.openedDay) return state;
+      if (!c || c.status !== "acik" || c.kind === "musteri" || state.day < c.openedDay) return state;
       const s = clone(state);
       const sc = s.cases.find((x) => x.id === c.id)!;
       const r = resolveHearing(s, sc, "uzlas", Math.random);
@@ -1482,16 +1482,18 @@ export function migrateSave(parsed: GameState): GameState | null {
       parsed.facilities = { showroom, atolye: 1 };
     }
     parsed.notes = parsed.notes ?? [];
+    // Eski kayıt (dava dosyası öncesi): süresi işleyen hukuki araçlar ve geciken senetler yer oldukça dosyaya dönüşür.
+    // Yalnız bir kez: yeni kayıtlarda kısa yoldaki kalemler yeniden yüklemede değişmez.
+    const legacyCases = parsed.cases === undefined;
     parsed.cases = parsed.cases ?? [];
     parsed.lawyerXp = parsed.lawyerXp ?? 0;
-    // Eski kayıt: süresi işleyen hukuki araçlar ve geciken senetler (yer oldukça) dava dosyasına dönüşür
-    for (const o of parsed.inventory) {
+    for (const o of legacyCases ? parsed.inventory : []) {
       if (o.legal && o.legalDeadline !== undefined && !hasCase(parsed, { carId: o.car.id }) && canOpenCase(parsed)) {
         parsed.cases.push(newCarCase(parsed, o.car.id, Math.random));
         o.legalDeadline = undefined;
       }
     }
-    for (const n of parsed.notes) {
+    for (const n of legacyCases ? parsed.notes : []) {
       if (n.status === "gecikmis" && !hasCase(parsed, { noteId: n.id }) && canOpenCase(parsed)) {
         parsed.cases.push(newNoteCase(parsed, n.id, Math.random));
       }
