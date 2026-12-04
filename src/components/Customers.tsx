@@ -13,17 +13,31 @@ import { ChatBox, Modal, MoneyInput } from "./ui";
 import { chance } from "../game/rng";
 import { sfx } from "../game/sound";
 import { CustomersScene } from "./scenes/TabScenes";
+import { ListingDetail } from "./Market";
 
 export function Customers() {
   const { state } = useGame();
   // Müşteri nesnesini sakla: satış sonrası listeden silinse bile modal açık kalsın
   const [nego, setNego] = useState<Customer | null>(null);
+  // galeriye gelen satıcının ilanı açıksa sayfanın yerini alır (İlanlar'daki gibi)
+  const [walkId, setWalkId] = useState<string | null>(null);
+  const walk = walkId ? state.listings.find((l) => l.id === walkId) ?? null : null;
+  if (walk)
+    return (
+      <div className="subview">
+        <button className="small back-btn" onClick={() => setWalkId(null)}>
+          ← Müşterilere Dön
+        </button>
+        <ListingDetail listing={walk} onClose={() => setWalkId(null)} />
+      </div>
+    );
 
   return (
     <div>
       <div className="card" style={{ padding: 8, marginBottom: 12 }}>
         <CustomersScene />
       </div>
+      <WalkInSellers onOpen={setWalkId} />
       {state.customers.length === 0 && (
         <div className="empty">
           Şu an galeride müşteri yok. Günü bitirince yeni müşteriler gelir — vitrininiz ne kadar
@@ -63,7 +77,7 @@ function CustomerCard({ customer, onNego }: { customer: Customer; onNego: () => 
         </strong>
         <br />
         Açılış teklifi: <strong style={{ color: "var(--accent2)" }}>{fmtMoney(customer.openingOffer)}</strong>
-        <span style={{ color: "var(--muted)" }}> (etiket: {fmtMoney(o.askingPrice)})</span>
+        <span style={{ color: "var(--muted)" }}> (ilan: {fmtMoney(o.askingPrice)})</span>
       </div>
       <div className="row">
         <button className="primary" onClick={onNego} disabled={!!inTransit || inCourt}>
@@ -207,6 +221,10 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
         {CUSTOMER_STYLE_LABELS[customer.style]} · Araç: {car.year} {car.brand} {car.model} · Maliyetiniz:{" "}
         {fmtMoney(o.totalSpent)}
       </div>
+      <div className="ask-line">
+        📢 İlan fiyatı: <strong>{fmtMoney(o.askingPrice)}</strong>
+        <span style={{ color: "var(--muted)", fontSize: 12 }}> · müşteri ilandan fazlasını ödemez</span>
+      </div>
 
       <div className="nego-layout">
       <ChatBox dep={chat.length + (agreed ?? 0)}>
@@ -220,6 +238,7 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
       {!done && agreed !== null && (
         <div className="card" style={{ borderColor: "var(--green)" }}>
           <strong style={{ color: "var(--green)" }}>🤝 {fmtMoney(agreed)} fiyatta anlaştınız! Ödeme nasıl olsun?</strong>
+          <BelowAsk value={agreed} ask={o.askingPrice} />
           {o.legal && (
             <div style={{ fontSize: 12.5, color: "var(--red)", marginTop: 6 }}>
               ⚠️ Bu araçta çözülmemiş hukuki sorun var — satarsanız alıcı dava açar!
@@ -257,8 +276,12 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
             </button>
             <button className="success" onClick={acceptOffer}>
               {fmtMoney(nego.lastOffer)} teklifini kabul et
+              {nego.lastOffer < o.askingPrice ? ` (ilandan ${fmtMoney(o.askingPrice - nego.lastOffer)} eksik)` : ""}
             </button>
           </div>
+          <AskBar ask={o.askingPrice} price={price} offer={nego.lastOffer} />
+          <BelowAsk value={price} ask={o.askingPrice} label="Söyleyeceğin fiyat" />
+          <BelowAsk value={nego.lastOffer} ask={o.askingPrice} label="Müşterinin teklifi" />
           <PriceNudges value={price} onChange={setPrice} />
           {car.hiddenFaults.length > 0 && (
             <div style={{ fontSize: 12.5, color: "var(--accent2)", marginTop: 8 }}>
@@ -300,5 +323,74 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
         </button>
       </div>
     </Modal>
+  );
+}
+
+/** İlan fiyatının altına inildiğinde uyarı */
+function BelowAsk({ value, ask, label }: { value: number; ask: number; label?: string }) {
+  if (ask <= 0 || value <= 0 || value >= ask) return null;
+  const pct = ((ask - value) / ask) * 100;
+  return (
+    <div className="below-ask">
+      ⚠️ {label ? `${label} ` : ""}ilan fiyatının %{pct.toLocaleString("tr-TR", { maximumFractionDigits: 1 })} altında ({fmtMoney(ask - value)} eksik)
+    </div>
+  );
+}
+
+/** Pazarlık çubuğu: ilan fiyatı işareti, müşterinin teklifi ve söyleyeceğin fiyat */
+function AskBar({ ask, price, offer }: { ask: number; price: number; offer: number }) {
+  if (ask <= 0) return null;
+  const lo = Math.min(offer, price, ask) * 0.95;
+  const hi = Math.max(offer, price, ask) * 1.05;
+  const pos = (v: number) => `${(((v - lo) / Math.max(1, hi - lo)) * 100).toFixed(1)}%`;
+  return (
+    <div className="ask-bar" aria-hidden="true">
+      <div className="ask-track" />
+      <div className="ask-mark ask" style={{ left: pos(ask) }} title="İlan fiyatı">
+        <span>İlan</span>
+      </div>
+      <div className="ask-mark offer" style={{ left: pos(offer) }} title="Müşterinin teklifi">
+        <span>Teklif</span>
+      </div>
+      <div className="ask-mark you" style={{ left: pos(price) }} title="Senin fiyatın">
+        {Math.abs(price - ask) / ask > 0.04 && <span>Sen</span>}
+      </div>
+    </div>
+  );
+}
+
+/** Aracını satmak için galeriye gelenler */
+function WalkInSellers({ onOpen }: { onOpen: (id: string) => void }) {
+  const { state } = useGame();
+  const sellers = state.listings.filter((l) => l.walkIn);
+  if (sellers.length === 0) return null;
+  const atHome = state.currentCity === state.homeCity;
+  const full = state.inventory.length >= state.gallerySlots;
+  return (
+    <>
+      <div className="section-title">🚗 Aracını satmaya gelenler</div>
+      <div className="grid" style={{ marginBottom: 14 }}>
+        {sellers.map((l) => (
+          <div className="card" key={l.id}>
+            <h3 style={{ margin: 0 }}>
+              {l.car.year} {l.car.brand} {l.car.model}
+            </h3>
+            <div className="sub">
+              {l.sellerName} · {l.sellerMood === "acil" ? "acelesi var" : "aceleci değil"} ·{" "}
+              {l.expiresDay - state.day <= 1 ? "bugün karar verecek" : "yarına kadar bekler"}
+            </div>
+            <div style={{ fontSize: 13.5, marginBottom: 8 }}>
+              İstediği: <strong style={{ color: "var(--accent2)" }}>{fmtMoney(l.askingPrice)}</strong> ·{" "}
+              {Math.round(l.car.km / 1000)}k km
+            </div>
+            <button className="primary" disabled={!atHome || full} onClick={() => onOpen(l.id)}>
+              🔍 İncele / Pazarlık
+            </button>
+            {!atHome && <div className="walkin-note">Galerine dönünce görüşebilirsin.</div>}
+            {atHome && full && <div className="walkin-note">Galeride yer yok — önce bir araç sat.</div>}
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

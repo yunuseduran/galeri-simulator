@@ -2082,3 +2082,74 @@ table.city-table th {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---- İlan ve pazarlık ---- */
+.listing-row {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ask-line {
+  font-size: 13.5px;
+  margin: 4px 0 8px;
+}
+.below-ask {
+  font-size: 12.5px;
+  color: var(--accent2);
+  margin: 4px 0;
+}
+.ask-bar {
+  position: relative;
+  height: 34px;
+  margin: 10px 6px 4px;
+}
+.ask-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg2);
+}
+.ask-mark {
+  position: absolute;
+  top: 2px;
+  width: 2px;
+  height: 16px;
+  transform: translateX(-1px);
+}
+.ask-mark span {
+  position: absolute;
+  top: 17px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.ask-mark.ask {
+  background: var(--accent);
+  width: 3px;
+}
+.ask-mark.ask span {
+  color: var(--accent);
+  font-weight: 700;
+}
+.ask-mark.offer {
+  background: var(--blue);
+}
+.ask-mark.offer span {
+  color: var(--blue);
+  top: -14px;
+}
+.ask-mark.you {
+  background: var(--green);
+}
+.ask-mark.you span {
+  color: var(--green);
+}
+.walkin-note {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+}

@@ -48,7 +48,7 @@ export const TOUR_STEPS: TourStep[] = [
     panel: "musteri",
     emoji: "🧑‍🤝‍🧑",
     title: "4) Müşteriler — sat",
-    text: "Her gün kaldırımdaki müşteriler vitrindeki araçlara bakar. Müşteriye dokun, pazarlık et. Fiyatta anlaşınca Peşin ya da Senetli (taksitli) satış seç.",
+    text: "Galeride aracı fiyatıyla 📢 İlana koy: müşteri yalnız ilandaki araçlara gelir, pahalı ilana az gelir. Müşteriye dokun, pazarlık et; ilan fiyatı ekranda işaretlidir. Bazen biri de aracını satmaya galerine gelir.",
     tip: "Aceleci müşteri yüksek öder; sıkı pazarlıkçı ezer; titiz olan gizli arızayı yakalar — dürüst ol, itibarın artsın.",
   },
   {

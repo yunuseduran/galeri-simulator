@@ -3,6 +3,7 @@ import type { OwnedCar } from "../types";
 import { fmtMoney, rentDailyRate, useGame } from "../game/state";
 import { LEGAL_LABELS } from "../types";
 import { carValue, perceivedValue } from "../game/valuation";
+import { priceRatio } from "../game/customers";
 import { CarSpecs } from "./CarSpecs";
 import { Modal, MoneyInput } from "./ui";
 import { ShowroomScene } from "./scenes/TabScenes";
@@ -153,8 +154,8 @@ function OwnedCard({
         {interested > 0 && <span className="tag green">👥 {interested} ilgili müşteri</span>}
       </div>
       <div className="row" style={{ marginBottom: 8 }}>
-        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Etiket fiyatı:</span>
-        <MoneyInput value={price} onChange={setPrice} step={5000} style={{ width: 140 }} ariaLabel="Etiket fiyatı" />
+        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>İlan fiyatı:</span>
+        <MoneyInput value={price} onChange={setPrice} step={5000} style={{ width: 140 }} ariaLabel="İlan fiyatı" />
         <button
           className="small"
           disabled={price === owned.askingPrice || price <= 0}
@@ -163,6 +164,7 @@ function OwnedCard({
           Güncelle
         </button>
       </div>
+      <ListingRow owned={owned} />
       <div className="row">
         <button className="small" onClick={onDetail}>
           📋 Detay
@@ -185,6 +187,38 @@ function OwnedCard({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+const PRICE_HINTS: { max: number; text: string; cls: string }[] = [
+  { max: 0.95, text: "uygun fiyat — çok müşteri", cls: "green" },
+  { max: 1.1, text: "piyasa fiyatı", cls: "blue" },
+  { max: 1.2, text: "pahalı — az müşteri", cls: "yellow" },
+  { max: 1.35, text: "çok pahalı — nadir müşteri", cls: "red" },
+  { max: Infinity, text: "fahiş — müşteri gelmez", cls: "red" },
+];
+
+/** İlana koy / kaldır ve fiyatın müşteriye etkisi */
+function ListingRow({ owned }: { owned: OwnedCar }) {
+  const { state, dispatch } = useGame();
+  const hint = PRICE_HINTS.find((h) => priceRatio(state, owned) <= h.max)!;
+  return (
+    <div className="row listing-row" style={{ marginBottom: 8 }}>
+      {owned.listed ? (
+        <>
+          <span className="tag green">📢 İlanda</span>
+          <button className="small" onClick={() => dispatch({ type: "SET_LISTED", carId: owned.car.id, listed: false })}>
+            İlandan kaldır
+          </button>
+        </>
+      ) : (
+        <button className="small primary" onClick={() => dispatch({ type: "SET_LISTED", carId: owned.car.id, listed: true })}>
+          📢 İlana koy
+        </button>
+      )}
+      <span className={`tag ${hint.cls}`}>{hint.text}</span>
+      {!owned.listed && <span style={{ fontSize: 12, color: "var(--muted)" }}>İlanda olmayan araca müşteri gelmez.</span>}
     </div>
   );
 }

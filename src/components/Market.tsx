@@ -137,6 +137,7 @@ function ShelfCard({ listing, km, onOpen }: { listing: Listing; km: number; onOp
       <div className="row" style={{ gap: 4, marginTop: 4 }}>
         <span className="tag">{Math.round(car.km / 1000)}k km</span>
         <span className={"tag " + moodClass}>{MOOD_LABELS[listing.sellerMood]}</span>
+        {listing.walkIn && <span className="tag green">🏠 Galerinde</span>}
       </div>
       <div className="row" style={{ gap: 4, marginTop: 4 }}>
         {listing.expertised && <span className="tag green">🔍</span>}
@@ -149,7 +150,7 @@ function ShelfCard({ listing, km, onOpen }: { listing: Listing; km: number; onOp
 
 type Bubble = { who: "me" | "them"; text: string };
 
-function ListingDetail({ listing, onClose }: { listing: Listing; onClose: () => void }) {
+export function ListingDetail({ listing, onClose }: { listing: Listing; onClose: () => void }) {
   const { state, dispatch } = useGame();
   const car = listing.car;
   const city = cityByPlate(listing.cityPlate);
