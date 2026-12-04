@@ -43,6 +43,7 @@ import {
   initialExchange,
   refreshExportOffers,
   stepExchange,
+  carMarketSignal,
 } from "./exchange";
 import { carValue } from "./valuation";
 import {
@@ -1302,7 +1303,7 @@ function reducer(state: GameState, action: Action): GameState {
       s.cases = s.cases.filter((c) => c.status === "acik" || (c.closedDay ?? s.day) > s.day - 30);
 
       // Borsa / kripto / döviz günlük hareketi + ihracat talepleri
-      for (const t of stepExchange(s.exchange)) log(s, { text: t, kind: "olay" });
+      for (const t of stepExchange(s.exchange, { day: s.day, carMarket: carMarketSignal(s.marketModifiers, s.day) })) log(s, { text: t, kind: "olay" });
       refreshExportOffers(s);
 
       // Dükkan gelirleri (yıkama, parça, kafeterya, pompa...)

@@ -1,10 +1,10 @@
 /** Borsa / kripto / ihracat testleri. Çalıştırma: npm run test:exchange */
 import { applyAction, newGameState } from "../src/game/state";
-import { ASSETS, EXPORT_COMMISSION, EXPORT_INSPECTION_FEE, portfolioValue } from "../src/game/exchange";
+import { ASSETS, assetDef, ensureExchange, EXPORT_COMMISSION, EXPORT_INSPECTION_FEE, initialExchange, portfolioValue, stepExchange } from "../src/game/exchange";
 import { generateListing } from "../src/game/carFactory";
 import { carValue } from "../src/game/valuation";
 import { makeFault } from "../src/game/faults";
-import type { GameState } from "../src/types";
+import type { ExchangeState, GameState } from "../src/types";
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) {
@@ -40,6 +40,90 @@ assert(ASSETS.every((a) => st.exchange.prices[a.key] > 0), "200 gün sonra tüm 
 assert(ASSETS.every((a) => st.exchange.history[a.key].length <= 30), "geçmiş 30 günle sınırlı");
 assert(ASSETS.some((a) => st.exchange.prices[a.key] !== a.start), "fiyatlar hareket etti");
 assert(st.exports.length >= 4, "ihracat talepleri sürekli yenileniyor");
+
+// ---- Piyasa modeli ----
+function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = a;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+{
+  const kinds = (k: string) => ASSETS.filter((a) => a.kind === k).length;
+  assert(ASSETS.length === 25 && kinds("hisse") === 12 && kinds("kripto") === 10 && kinds("doviz") === 3, "25 varlık: 12 hisse, 10 kripto, 3 döviz/emtia");
+  assert(ASSETS.filter((a) => a.kind === "hisse").every((a) => !!a.sector), "her hissenin sektörü var");
+  const ex0 = initialExchange();
+  assert(ex0.regime === "yatay" && ex0.news.length === 0, "başlangıç: yatay piyasa, haber yok");
+
+  // çöken spekülatif hisse yapay olarak geri itilmez
+  const g = assetDef("GNSM");
+  const rnd = mulberry32(7);
+  let ratioSum = 0;
+  for (let i = 0; i < 2000; i++) {
+    const ex = initialExchange();
+    ex.prices.GNSM = g.start * 0.05;
+    for (let d = 0; d < 30; d++) {
+      ex.regime = "ayi";
+      ex.regimeUntilDay = 999;
+      stepExchange(ex, { day: d + 2, carMarket: 0 }, rnd);
+    }
+    ratioSum += ex.prices.GNSM / (g.start * 0.05);
+  }
+  assert(ratioSum / 2000 < 1.3, `çöken hisseye yapay destek yok (30 günde ortalama oran ${(ratioSum / 2000).toFixed(2)})`);
+
+  // 120 gün: taban ve NaN, haber ve hava kuralları
+  const ex = initialExchange();
+  const r2 = mulberry32(11);
+  let bad = false;
+  let regimeOk = true;
+  const seen = new Map<string, { rel: string; day: number }>();
+  let kesinN = 0, kesinT = 0, soyN = 0, soyT = 0, resolveOk = true;
+  for (let d = 2; d < 2000; d++) {
+    stepExchange(ex, { day: d, carMarket: 0 }, r2);
+    if (Object.values(ex.prices).some((p) => !(p >= 0.01) || Number.isNaN(p))) bad = true;
+    const left = ex.regimeUntilDay - d;
+    if (left < 0 || left > 25) regimeOk = false;
+    for (const n of ex.news) {
+      if (!seen.has(n.id)) {
+        seen.set(n.id, { rel: n.reliability, day: n.day });
+        if (n.resolveDay !== n.day + 1) resolveOk = false;
+      }
+      if (n.resolved && n.resolveDay === d) {
+        if (n.reliability === "kesin") { kesinN++; if (n.cameTrue) kesinT++; }
+        if (n.reliability === "soylenti") { soyN++; if (n.cameTrue) soyT++; }
+      }
+    }
+  }
+  assert(!bad, "2000 günde hiçbir fiyat 0,01 altına inmez, NaN yok");
+  assert(regimeOk, "piyasa havası en çok 25 gün sürer");
+  assert(resolveOk && seen.size > 500, `haberler ertesi gün sonuçlanır (${seen.size} haber)`);
+  assert(kesinN > 50 && kesinT / kesinN >= 0.8 && kesinT / kesinN <= 0.98, `kesin haberler çoğunlukla doğru (%${Math.round((kesinT / kesinN) * 100)})`);
+  assert(soyN > 50 && soyT / soyN >= 0.35 && soyT / soyN <= 0.65, `söylentiler yarı yarıya (%${Math.round((soyT / soyN) * 100)})`);
+
+  // araba piyasası otomotiv hisselerini etkiler
+  const autoKeys = ASSETS.filter((a) => a.sector === "otomotiv").map((a) => a.key);
+  const avgAuto = (car: number) => {
+    const rr = mulberry32(99);
+    let sum = 0;
+    for (let i = 0; i < 300; i++) {
+      const e = initialExchange();
+      for (let d = 2; d < 62; d++) stepExchange(e, { day: d, carMarket: car }, rr);
+      sum += autoKeys.reduce((s, k) => s + e.prices[k] / assetDef(k).start, 0) / autoKeys.length;
+    }
+    return sum / 300;
+  };
+  assert(avgAuto(0.1) > avgAuto(0), "araba piyasası yükselince otomotiv hisseleri ortalamada daha iyi");
+
+  // eski biçim korunur
+  const legacy = { prices: { BTK: 1234, DGK: 3.3 }, history: { BTK: [1234], DGK: [3.3] }, holdings: { DGK: { qty: 10, cost: 50 } } } as unknown as ExchangeState;
+  const up = ensureExchange(legacy, 40);
+  assert(up.prices.BTK === 1234 && up.prices.DGK === 3.3 && up.holdings.DGK.qty === 10, "eski kayıtta fiyat ve varlıklar korunur");
+  assert(Object.keys(up.prices).length === 25 && up.regime === "yatay" && up.regimeUntilDay === 50 && Array.isArray(up.news), "eski kayda yeni varlıklar ve hava eklenir");
+}
 
 // İhracat
 function exportCase(withHidden: boolean) {

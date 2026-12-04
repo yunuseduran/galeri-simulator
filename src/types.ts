@@ -199,11 +199,37 @@ export const LEGAL_LABELS: Record<LegalIssue, string> = {
 };
 
 /** Borsa / kripto / döviz portföyü */
+export type MarketRegime = "boga" | "yatay" | "ayi";
+export type Reliability = "kesin" | "guclu" | "soylenti";
+
+/** Borsa haberi / söylentisi: ertesi gün sonuçlanır */
+export interface MarketNews {
+  id: string;
+  day: number;
+  resolveDay: number;
+  assetKey?: string;
+  sector?: string;
+  kind: string;
+  text: string;
+  reliability: Reliability;
+  direction: 1 | -1;
+  /** Gerçekleşirse oransal sıçrama (0.03-0.25) */
+  magnitude: number;
+  resolved?: boolean;
+  cameTrue?: boolean;
+}
+
 export interface ExchangeState {
+  /** Orta fiyatlar */
   prices: Record<string, number>;
   /** Son 30 günün fiyatları (grafik için) */
   history: Record<string, number[]>;
   holdings: Record<string, { qty: number; cost: number }>;
+  regime: MarketRegime;
+  regimeUntilDay: number;
+  news: MarketNews[];
+  /** Dünkü araba piyasası sinyali (otomotiv haberini tetiklemek için) */
+  lastCarMarket?: number;
 }
 
 /** Yurt dışı alıcıdan gelen ihracat talebi */

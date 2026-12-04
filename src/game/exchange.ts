@@ -1,8 +1,15 @@
-import type { ExchangeState, ExportOffer, GameState, Segment } from "../types";
+import type { ExchangeState, ExportOffer, GameState, MarketModifier, MarketNews, MarketRegime, Reliability, Segment } from "../types";
 import { SEGMENT_LABELS } from "../types";
-import { chance, pick, rand, randInt, uid } from "./rng";
+import { pick, rand, randInt, uid } from "./rng";
+
+// ---------- Piyasa modeli ----------
+// Kurgusal varlıklar (gerçek şirket/coin isimleri kullanılmaz). Fiyatlar orta fiyattır;
+// alış/satış farkı ve emir kayması alım-satım anında uygulanır (buyQuote / sellQuote).
+// Rastgelelik dışarıdan verilir: denge simülasyonu belirlenimli çalışır.
 
 export type AssetKind = "hisse" | "kripto" | "doviz";
+export type Sector = "otomotiv" | "banka" | "enerji" | "holding" | "teknoloji" | "perakende" | "ulasim" | "insaat";
+export type Rnd = () => number;
 
 export interface AssetDef {
   key: string;
@@ -10,26 +17,69 @@ export interface AssetDef {
   emoji: string;
   kind: AssetKind;
   start: number;
-  /** Günlük oynaklık (standart sapma) */
+  /** Varlığa özgü günlük oynaklık */
   vol: number;
-  /** Günlük ortalama eğilim */
+  /** Varlığa özgü günlük eğilim */
   drift: number;
   /** İşlem komisyonu */
   fee: number;
   desc: string;
+  sector?: Sector;
+  /** Piyasa faktörüne duyarlılık */
+  beta: number;
+  /** Alış/satış farkı (oran) */
+  spread: number;
+  /** Günlük derinlik (₺): emir tutarı bunun yanında büyükse fiyat kayar */
+  liquidity: number;
+  risk: "saglam" | "orta" | "spekulatif";
+  /** Sıfırlanabilen meme coin */
+  meme?: boolean;
 }
 
-// Kurgusal varlıklar (gerçek şirket/coin isimleri kullanılmaz)
+export const SECTOR_LABELS: Record<Sector, string> = {
+  otomotiv: "Otomotiv",
+  banka: "Bankacılık",
+  enerji: "Enerji",
+  holding: "Holding",
+  teknoloji: "Teknoloji",
+  perakende: "Perakende",
+  ulasim: "Ulaşım",
+  insaat: "İnşaat",
+};
+
+const H = (key: string, name: string, emoji: string, start: number, sector: Sector, vol: number, beta: number, liquidity: number, risk: AssetDef["risk"], desc: string): AssetDef => ({
+  key, name, emoji, kind: "hisse", start, vol, drift: 0.0003, fee: 0.004, desc, sector, beta, spread: risk === "spekulatif" ? 0.012 : 0.005, liquidity, risk,
+});
+const K = (key: string, name: string, emoji: string, start: number, vol: number, beta: number, liquidity: number, risk: AssetDef["risk"], desc: string, meme = false): AssetDef => ({
+  key, name, emoji, kind: "kripto", start, vol, drift: meme ? -0.002 : 0, fee: 0.01, desc, beta, spread: meme ? 0.03 : risk === "spekulatif" ? 0.02 : 0.01, liquidity, risk, meme,
+});
+
 export const ASSETS: AssetDef[] = [
-  { key: "ANAH", name: "Anadolu Holding", emoji: "🏛️", kind: "hisse", start: 85, vol: 0.022, drift: 0.0006, fee: 0.004, desc: "Sağlam, yavaş büyüyen holding." },
-  { key: "OTOS", name: "Oto Sanayi A.Ş.", emoji: "🚗", kind: "hisse", start: 140, vol: 0.028, drift: 0.0005, fee: 0.004, desc: "Otomotiv piyasasıyla birlikte hareket eder." },
-  { key: "ENRJ", name: "Enerji A.Ş.", emoji: "⚡", kind: "hisse", start: 52, vol: 0.034, drift: 0.0004, fee: 0.004, desc: "Oynak ama yüksek getirili enerji hissesi." },
-  { key: "BANK", name: "Bankacılık A.Ş.", emoji: "🏦", kind: "hisse", start: 33, vol: 0.026, drift: 0.0005, fee: 0.004, desc: "Faiz haberlerinden etkilenir." },
-  { key: "BTK", name: "Bitkoin", emoji: "₿", kind: "kripto", start: 3200000, vol: 0.065, drift: 0.0008, fee: 0.01, desc: "Kripto kralı: büyük kazanç, büyük düşüş." },
-  { key: "ETR", name: "Etheri", emoji: "💠", kind: "kripto", start: 140000, vol: 0.075, drift: 0.0007, fee: 0.01, desc: "Bitkoin'den de oynak." },
-  { key: "DGK", name: "DogeKurt", emoji: "🐺", kind: "kripto", start: 12.5, vol: 0.13, drift: 0, fee: 0.01, desc: "Meme coin: ya 3 katı ya sıfır." },
-  { key: "USD", name: "Dolar", emoji: "💵", kind: "doviz", start: 41, vol: 0.007, drift: 0.0012, fee: 0.002, desc: "Lira değer kaybettikçe yavaşça artar." },
-  { key: "EUR", name: "Euro", emoji: "💶", kind: "doviz", start: 47, vol: 0.008, drift: 0.0012, fee: 0.002, desc: "Dolara yakın seyreder." },
+  H("ANAH", "Anadolu Holding", "🏛️", 85, "holding", 0.011, 0.9, 25_000_000, "saglam", "Sağlam, yavaş büyüyen holding."),
+  H("OTOS", "Oto Sanayi A.Ş.", "🚗", 140, "otomotiv", 0.016, 1.1, 12_000_000, "orta", "Araba piyasasıyla birlikte hareket eder."),
+  H("LSTK", "Lastik Sanayi", "🛞", 62, "otomotiv", 0.017, 1.0, 6_000_000, "orta", "Otomotiv yan sanayi; araç satışlarına duyarlı."),
+  H("ENRJ", "Enerji A.Ş.", "⚡", 52, "enerji", 0.02, 1.1, 10_000_000, "orta", "Oynak enerji hissesi."),
+  H("PTRL", "Petrol Rafineri", "🛢️", 310, "enerji", 0.016, 0.9, 15_000_000, "saglam", "Petrol fiyatı haberlerinden etkilenir."),
+  H("BANK", "Bankacılık A.Ş.", "🏦", 33, "banka", 0.017, 1.3, 20_000_000, "orta", "Faiz kararlarına çok duyarlı."),
+  H("KTLM", "Katılım Bankası", "🕌", 21, "banka", 0.015, 1.1, 8_000_000, "orta", "Daha sakin bir banka hissesi."),
+  H("TKNO", "Tekno Yazılım", "💻", 175, "teknoloji", 0.022, 1.4, 9_000_000, "orta", "Büyüme hissesi: boğada uçar, ayıda düşer."),
+  H("MRKT", "Market Zinciri", "🛒", 98, "perakende", 0.012, 0.7, 12_000_000, "saglam", "Defansif: kötü günde az düşer."),
+  H("UCAK", "Hava Yolları", "✈️", 260, "ulasim", 0.02, 1.2, 14_000_000, "orta", "Yakıt ve turizm haberleriyle oynar."),
+  H("YAPI", "Yapı İnşaat", "🏗️", 18, "insaat", 0.021, 1.3, 5_000_000, "orta", "Faiz düşünce yükselir."),
+  H("GNSM", "Genç Girişim A.Ş.", "🚀", 9.5, "teknoloji", 0.038, 1.6, 1_500_000, "spekulatif", "Küçük ve borçlu: ya katlar ya batar."),
+  K("BTK", "Bitkoin", "₿", 3_200_000, 0.03, 1.0, 40_000_000, "orta", "Kripto kralı: büyük kazanç, büyük düşüş."),
+  K("ETR", "Etheri", "💠", 140_000, 0.036, 1.15, 25_000_000, "orta", "Bitkoin'den de oynak."),
+  K("SLR", "Solaris", "☀️", 7_400, 0.045, 1.3, 8_000_000, "orta", "Hızlı zincir; boğada parlar."),
+  K("ZNC", "Zincir", "🔗", 610, 0.042, 1.2, 6_000_000, "orta", "Veri ağı tokeni."),
+  K("ADA", "Ada Token", "🏝️", 24, 0.04, 1.1, 5_000_000, "orta", "Yavaş ama sadık topluluk."),
+  K("KRTL", "Kartal Coin", "🦅", 3.8, 0.06, 1.3, 2_000_000, "spekulatif", "Yerli girişim tokeni; haberlere çok duyarlı."),
+  K("MTV", "Metaverse Token", "🕶️", 1.9, 0.07, 1.4, 1_500_000, "spekulatif", "Moda geçerse sıfırlanabilir.", true),
+  K("DGK", "DogeKurt", "🐺", 12.5, 0.08, 1.5, 2_000_000, "spekulatif", "Meme coin: ya 3 katı ya sıfır.", true),
+  K("PPK", "PepeKedi", "🐸", 0.42, 0.09, 1.5, 1_200_000, "spekulatif", "Meme coin: tamamen spekülasyon.", true),
+  { key: "LRS", name: "LiraStabil", emoji: "🪙", kind: "kripto", start: 41, vol: 0.002, drift: 0, fee: 0.01, desc: "Dolara bağlı sabit coin; nadiren bağ kopar.", beta: 0, spread: 0.006, liquidity: 30_000_000, risk: "orta" },
+  { key: "USD", name: "Dolar", emoji: "💵", kind: "doviz", start: 41, vol: 0.004, drift: 0.0005, fee: 0.002, desc: "Lira değer kaybettikçe yavaşça artar.", beta: 0, spread: 0.008, liquidity: 200_000_000, risk: "saglam" },
+  { key: "EUR", name: "Euro", emoji: "💶", kind: "doviz", start: 47, vol: 0.005, drift: 0.0005, fee: 0.002, desc: "Dolara yakın seyreder.", beta: 0, spread: 0.008, liquidity: 150_000_000, risk: "saglam" },
+  { key: "ALTN", name: "Gram Altın", emoji: "🥇", kind: "doviz", start: 4_200, vol: 0.009, drift: 0.0006, fee: 0.002, desc: "Güvenli liman; belirsizlikte yükselir.", beta: 0, spread: 0.012, liquidity: 80_000_000, risk: "saglam" },
 ];
 
 export function assetDef(key: string): AssetDef {
@@ -38,70 +88,298 @@ export function assetDef(key: string): AssetDef {
   return a;
 }
 
-export function initialExchange(): ExchangeState {
+export const REGIME_LABEL: Record<MarketRegime, string> = { boga: "🐂 Boğa piyasası", yatay: "➖ Yatay piyasa", ayi: "🐻 Ayı piyasası" };
+
+/** Piyasa parametreleri (denge simülasyonu bu değerlerle kabul tablosunu tutturur) */
+export const MARKET = {
+  regimeP: { boga: 0.3, yatay: 0.45, ayi: 0.25 } as Record<MarketRegime, number>,
+  regimeDays: [8, 25] as [number, number],
+  stockDrift: { boga: 0.0012, yatay: 0, ayi: -0.0016 } as Record<MarketRegime, number>,
+  stockVol: { boga: 0.008, yatay: 0.008, ayi: 0.013 } as Record<MarketRegime, number>,
+  cryptoDrift: { boga: 0.003, yatay: -0.0005, ayi: -0.0045 } as Record<MarketRegime, number>,
+  cryptoVol: { boga: 0.025, yatay: 0.025, ayi: 0.04 } as Record<MarketRegime, number>,
+  sectorVol: 0.006,
+  carMarketPull: 0.02,
+  shockP: { hisse: 0.02, kripto: 0.035 },
+  shockSize: [2, 3.5] as [number, number],
+  bankruptcyP: 0.02,
+  rugP: 0.0025,
+  newsPerDay: [0.35, 0.45, 0.2] as [number, number, number],
+  reliabilityP: { kesin: 0.25, guclu: 0.35, soylenti: 0.4 } as Record<Reliability, number>,
+  trueP: { kesin: 0.9, guclu: 0.7, soylenti: 0.5 } as Record<Reliability, number>,
+  newsMag: { hisse: [0.03, 0.12], kripto: [0.06, 0.25] } as Record<"hisse" | "kripto", [number, number]>,
+  prePrice: 0.25,
+  denyKick: 0.15,
+  depegP: 0.002,
+};
+
+const RELIABILITY_ORDER: Reliability[] = ["kesin", "guclu", "soylenti"];
+export const RELIABILITY_LABEL: Record<Reliability, string> = { kesin: "Kesin", guclu: "Güçlü söylenti", soylenti: "Söylenti" };
+
+interface NewsTemplate {
+  kind: string;
+  target: "hisse" | "kripto" | "sektor";
+  sectors?: Sector[];
+  dir: 1 | -1;
+  text: string;
+}
+
+const NEWS: NewsTemplate[] = [
+  { kind: "bilanco", target: "hisse", dir: 1, text: "{varlik} beklentilerin üzerinde bilanço açıklayacak" },
+  { kind: "bilanco", target: "hisse", dir: -1, text: "{varlik} zarar açıklamaya hazırlanıyor" },
+  { kind: "ihale", target: "hisse", dir: 1, text: "{varlik} büyük bir kamu ihalesini kazanmak üzere" },
+  { kind: "ihale", target: "hisse", dir: -1, text: "{varlik} kritik ihaleyi kaybetti iddiası" },
+  { kind: "temettu", target: "hisse", dir: 1, text: "{varlik} yüksek temettü dağıtacak" },
+  { kind: "dava", target: "hisse", dir: -1, text: "{varlik} hakkında rekabet soruşturması açılacak" },
+  { kind: "yonetim", target: "hisse", dir: -1, text: "{varlik} genel müdürü istifa ediyor" },
+  { kind: "ortaklik", target: "hisse", dir: 1, text: "{varlik} yabancı bir ortakla anlaşmaya yakın" },
+  { kind: "geri-alim", target: "hisse", dir: 1, text: "{varlik} hisse geri alım programı başlatacak" },
+  { kind: "sermaye", target: "hisse", dir: -1, text: "{varlik} bedelli sermaye artırımına gidiyor" },
+  { kind: "faiz", target: "sektor", sectors: ["banka", "insaat"], dir: 1, text: "Merkez Bankası faiz indirecek; {sektor} hisseleri hareketlenebilir" },
+  { kind: "faiz", target: "sektor", sectors: ["banka", "insaat"], dir: -1, text: "Faiz artışı bekleniyor; {sektor} sektörü baskı altında" },
+  { kind: "petrol", target: "sektor", sectors: ["enerji"], dir: 1, text: "Petrol fiyatları yükselişte; {sektor} şirketleri kazançlı çıkabilir" },
+  { kind: "petrol", target: "sektor", sectors: ["ulasim"], dir: -1, text: "Yakıt zammı kapıda; {sektor} şirketlerinin maliyeti artacak" },
+  { kind: "turizm", target: "sektor", sectors: ["ulasim"], dir: 1, text: "Turizm sezonu rekor bekleniyor; {sektor} hisseleri ilgi görebilir" },
+  { kind: "tesvik", target: "sektor", sectors: ["otomotiv"], dir: 1, text: "Otomotive yeni teşvik paketi geliyor" },
+  { kind: "otv", target: "sektor", sectors: ["otomotiv"], dir: -1, text: "Araçlarda ÖTV artışı gündemde; {sektor} hisseleri tedirgin" },
+  { kind: "teknoloji", target: "sektor", sectors: ["teknoloji"], dir: 1, text: "Yapay zekâ yatırımlarına destek açıklanacak; {sektor} hisseleri gündemde" },
+  { kind: "tuketim", target: "sektor", sectors: ["perakende"], dir: -1, text: "Tüketici güveni düştü; {sektor} satışları yavaşlıyor" },
+  { kind: "konut", target: "sektor", sectors: ["insaat"], dir: 1, text: "Konut kredisi kampanyası başlıyor; {sektor} şirketleri sevinebilir" },
+  { kind: "listeleme", target: "kripto", dir: 1, text: "{varlik} büyük bir borsada listelenecek" },
+  { kind: "listeleme", target: "kripto", dir: -1, text: "{varlik} bir borsadan çıkarılıyor" },
+  { kind: "hack", target: "kripto", dir: -1, text: "{varlik} ağında güvenlik açığı bulunduğu iddiası" },
+  { kind: "balina", target: "kripto", dir: -1, text: "Büyük bir {varlik} cüzdanı satışa hazırlanıyor" },
+  { kind: "guncelleme", target: "kripto", dir: 1, text: "{varlik} ağ güncellemesi yaklaşıyor; ilgi artıyor" },
+  { kind: "unlu", target: "kripto", dir: 1, text: "Ünlü bir iş insanı {varlik} aldığını ima etti" },
+  { kind: "duzenleme", target: "kripto", dir: -1, text: "Kripto düzenlemesi sertleşiyor; {varlik} tedirgin" },
+  { kind: "etf", target: "kripto", dir: 1, text: "{varlik} fonuna onay çıkabilir" },
+];
+
+// ---------- rastgelelik yardımcıları ----------
+const gaussR = (rnd: Rnd) => {
+  const u = 1 - rnd();
+  const v = rnd();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+};
+const rangeR = (rnd: Rnd, a: number, b: number) => a + (b - a) * rnd();
+const pickR = <T,>(rnd: Rnd, arr: T[]): T => arr[Math.min(arr.length - 1, Math.floor(rnd() * arr.length))];
+function weighted<T extends string>(rnd: Rnd, w: Record<T, number>): T {
+  const keys = Object.keys(w) as T[];
+  let r = rnd() * keys.reduce((s, k) => s + w[k], 0);
+  for (const k of keys) {
+    r -= w[k];
+    if (r <= 0) return k;
+  }
+  return keys[keys.length - 1];
+}
+
+function roundPrice(n: number): number {
+  if (n >= 1000) return Math.round(n);
+  if (n >= 1) return Math.round(n * 100) / 100;
+  return Math.max(0.01, Math.round(n * 10000) / 10000);
+}
+
+export function initialExchange(day = 1): ExchangeState {
   const prices: Record<string, number> = {};
   const history: Record<string, number[]> = {};
   for (const a of ASSETS) {
     prices[a.key] = a.start;
     history[a.key] = [a.start];
   }
-  return { prices, history, holdings: {} };
+  return { prices, history, holdings: {}, regime: "yatay", regimeUntilDay: day + 10, news: [] };
 }
 
-/** Eksik varlıkları tamamlar (eski kayıtlar için) */
-export function ensureExchange(ex: ExchangeState | undefined): ExchangeState {
-  const e = ex ?? initialExchange();
+/** Eksik varlıkları ve alanları tamamlar (eski kayıtlar için); mevcut fiyat ve varlıklar değişmez */
+export function ensureExchange(ex: ExchangeState | undefined, day = 1): ExchangeState {
+  const e = ex ?? initialExchange(day);
+  e.prices = e.prices ?? {};
+  e.history = e.history ?? {};
+  e.holdings = e.holdings ?? {};
   for (const a of ASSETS) {
     if (e.prices[a.key] === undefined) {
       e.prices[a.key] = a.start;
       e.history[a.key] = [a.start];
     }
+    e.history[a.key] = e.history[a.key] ?? [e.prices[a.key]];
   }
+  if (!e.regime) {
+    e.regime = "yatay";
+    e.regimeUntilDay = day + 10;
+  }
+  e.regimeUntilDay = e.regimeUntilDay ?? day + 10;
+  e.news = Array.isArray(e.news) ? e.news : [];
   return e;
 }
 
-function gauss(): number {
-  // Box-Muller
-  const u = 1 - Math.random();
-  const v = Math.random();
-  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+/** Aktif araba piyasası değiştiricilerinin ortalama etkisi (ör. +0.1 = araç fiyatları %10 yukarı) */
+export function carMarketSignal(mods: MarketModifier[], day: number): number {
+  const active = mods.filter((m) => m.untilDay >= day);
+  if (active.length === 0) return 0;
+  return active.reduce((s, m) => s + (m.factor - 1), 0) / active.length;
 }
 
-function round(n: number, key: string): number {
-  return key === "DGK" || n < 100 ? Math.round(n * 100) / 100 : Math.round(n);
+let newsSeq = 0;
+
+function makeNews(ex: ExchangeState, day: number, rnd: Rnd): MarketNews {
+  const tpl = pickR(rnd, NEWS);
+  const reliability = weighted(rnd, MARKET.reliabilityP);
+  let assetKey: string | undefined;
+  let sector: Sector | undefined;
+  let name: string;
+  let kind: "hisse" | "kripto";
+  if (tpl.target === "sektor") {
+    sector = pickR(rnd, tpl.sectors!);
+    name = SECTOR_LABELS[sector];
+    kind = "hisse";
+  } else {
+    const pool = ASSETS.filter((a) => a.kind === tpl.target && a.key !== "LRS");
+    const a = pickR(rnd, pool);
+    assetKey = a.key;
+    name = a.name;
+    kind = tpl.target;
+  }
+  const [lo, hi] = MARKET.newsMag[kind];
+  const magnitude = rangeR(rnd, lo, hi) * (sector ? 0.7 : 1);
+  const text = tpl.text.replace("{varlik}", name).replace("{sektor}", name);
+  void ex;
+  return {
+    id: `nw${day}_${++newsSeq}_${Math.floor(rnd() * 1e6)}`,
+    day,
+    resolveDay: day + 1,
+    assetKey,
+    sector,
+    kind: tpl.kind,
+    text,
+    reliability,
+    direction: tpl.dir,
+    magnitude,
+  };
 }
 
-/** Bir günlük fiyat hareketi. Haber olarak yazılacak büyük hareketleri döner. */
-export function stepExchange(ex: ExchangeState): string[] {
-  const news: string[] = [];
+function newsTargets(n: MarketNews): AssetDef[] {
+  if (n.assetKey) return [assetDef(n.assetKey)];
+  return ASSETS.filter((a) => a.sector === n.sector);
+}
+
+/**
+ * Bir günlük piyasa hareketi (yerinde değiştirir). Deftere yazılacak önemli olayları döner:
+ * hava değişimi, büyük hareketler, konkordato, sıfırlanma, bağ kopması. Haberler ekranda ayrıca gösterilir.
+ */
+export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: number }, rnd: Rnd = Math.random): string[] {
+  const out: string[] = [];
+  const day = ctx.day;
+  ensureExchange(ex, day);
+
+  // 1) hava
+  if (day >= ex.regimeUntilDay) {
+    const prev = ex.regime;
+    ex.regime = weighted(rnd, MARKET.regimeP);
+    ex.regimeUntilDay = day + Math.round(rangeR(rnd, MARKET.regimeDays[0], MARKET.regimeDays[1]));
+    if (ex.regime !== prev) out.push(`📊 Piyasalarda hava değişti: ${REGIME_LABEL[ex.regime]} başladı.`);
+  }
+  const reg = ex.regime;
+
+  // 2) faktörler
+  const mStock = MARKET.stockDrift[reg] + MARKET.stockVol[reg] * gaussR(rnd);
+  const mCrypto = MARKET.cryptoDrift[reg] + MARKET.cryptoVol[reg] * gaussR(rnd);
+  const sec: Record<string, number> = {};
+  for (const s of Object.keys(SECTOR_LABELS)) sec[s] = MARKET.sectorVol * gaussR(rnd);
+  sec.otomotiv += ctx.carMarket * MARKET.carMarketPull;
+
+  // 3) haber etkileri: dünkü haberler sonuçlanır
+  const newsEffect: Record<string, number> = {};
+  const addEffect = (n: MarketNews, x: number) => {
+    for (const a of newsTargets(n)) newsEffect[a.key] = (newsEffect[a.key] ?? 0) + x;
+  };
+  for (const n of ex.news) {
+    if (n.resolved || n.resolveDay > day) continue;
+    n.resolved = true;
+    n.cameTrue = rnd() < MARKET.trueP[n.reliability];
+    const pre = MARKET.prePrice * n.magnitude * MARKET.trueP[n.reliability];
+    addEffect(n, n.cameTrue ? n.direction * (n.magnitude - pre) : -n.direction * (pre + n.magnitude * MARKET.denyKick));
+  }
+
+  // araba piyasası değişimi: otomotiv için kesin haber, aynı gün etkili
+  const lastCar = ex.lastCarMarket ?? 0;
+  if (Math.abs(ctx.carMarket - lastCar) >= 0.03) {
+    const up = ctx.carMarket > lastCar;
+    const mag = Math.min(0.08, Math.abs(ctx.carMarket - lastCar) * 0.4);
+    const n: MarketNews = {
+      id: `nwcar${day}_${++newsSeq}`,
+      day,
+      resolveDay: day,
+      sector: "otomotiv",
+      kind: "araba-piyasasi",
+      text: up ? "Araba piyasası canlandı; otomotiv hisseleri talep görüyor" : "Araba piyasasında durgunluk; otomotiv hisseleri satış yiyor",
+      reliability: "kesin",
+      direction: up ? 1 : -1,
+      magnitude: mag,
+      resolved: true,
+      cameTrue: true,
+    };
+    addEffect(n, n.direction * mag);
+    ex.news.push(n);
+  }
+  ex.lastCarMarket = ctx.carMarket;
+
+  // yeni haberler (çıktığı gün kısmen fiyatlanır)
+  const count = weighted(rnd, { "0": MARKET.newsPerDay[0], "1": MARKET.newsPerDay[1], "2": MARKET.newsPerDay[2] });
+  for (let i = 0; i < Number(count); i++) {
+    const n = makeNews(ex, day, rnd);
+    addEffect(n, n.direction * MARKET.prePrice * n.magnitude * MARKET.trueP[n.reliability]);
+    ex.news.push(n);
+  }
+  // eski haberler budanır (son 2 gün kalır, en çok 10)
+  ex.news = ex.news.filter((n) => n.day >= day - 1).slice(-10);
+
+  // 4) fiyatlar
+  const usd = ex.prices.USD;
   for (const a of ASSETS) {
     const prev = ex.prices[a.key];
-    let change = a.drift + a.vol * gauss();
-    // Nadir şok
-    if (chance(a.kind === "kripto" ? 0.06 : 0.025)) change += (chance(0.5) ? 1 : -1) * a.vol * rand(2, 3.5);
-    change = Math.max(-0.45, Math.min(0.6, change));
-    // Başlangıç fiyatına çekim: aşırı sapmayı yumuşatır
-    const ratio = prev / a.start;
-    if (ratio > 5) change -= 0.01;
-    if (ratio < 0.15) change += 0.01;
-    const next = Math.max(a.start * 0.02, round(prev * (1 + change), a.key));
+    let r: number;
+    if (a.key === "LRS") {
+      // dolara bağlı: farkın yarısını kapatır, nadiren bağ kopar
+      const target = usd * (1 + a.vol * gaussR(rnd));
+      let next = prev + 0.5 * (target - prev);
+      if (rnd() < MARKET.depegP) {
+        next *= rangeR(rnd, 0.9, 0.97);
+        out.push(`⚠️ ${a.emoji} ${a.name} dolarla bağını kaybetti!`);
+      }
+      r = next / prev - 1;
+    } else if (a.kind === "doviz") {
+      r = a.drift + a.vol * gaussR(rnd);
+    } else {
+      const m = a.kind === "hisse" ? mStock : mCrypto;
+      r = a.beta * m + (a.sector ? sec[a.sector] : 0) + a.drift + a.vol * gaussR(rnd) + (newsEffect[a.key] ?? 0);
+      if (rnd() < MARKET.shockP[a.kind]) r += (rnd() < 0.5 ? 1 : -1) * a.vol * rangeR(rnd, MARKET.shockSize[0], MARKET.shockSize[1]);
+    }
+    r = Math.max(-0.5, Math.min(0.5, r));
+    let next = prev * (1 + r);
+
+    // riskler: konkordato (spekülatif hisse, ayıda ve düşükken), meme sıfırlanması
+    if (a.kind === "hisse" && a.risk === "spekulatif" && reg === "ayi" && next < a.start * 0.4 && rnd() < MARKET.bankruptcyP) {
+      next *= 1 - rangeR(rnd, 0.85, 0.95);
+      out.push(`💥 ${a.emoji} ${a.name} konkordato ilan etti! Hisse çöktü.`);
+    } else if (a.meme && rnd() < MARKET.rugP) {
+      next *= 1 - rangeR(rnd, 0.9, 0.98);
+      out.push(`💥 ${a.emoji} ${a.name} kurucuları kayboldu: coin sıfırlandı!`);
+    }
+
+    next = roundPrice(Math.max(0.01, next));
     ex.prices[a.key] = next;
     const h = ex.history[a.key] ?? [];
     h.push(next);
     if (h.length > 30) h.shift();
     ex.history[a.key] = h;
-    if (Math.abs(change) >= (a.kind === "kripto" ? 0.14 : 0.07)) {
-      news.push(
-        change > 0
-          ? `📈 ${a.emoji} ${a.name} fırladı: %${Math.round(change * 100)} yükseldi!`
-          : `📉 ${a.emoji} ${a.name} çöktü: %${Math.round(-change * 100)} düştü!`
-      );
+    const chg = next / prev - 1;
+    if (a.key !== "LRS" && Math.abs(chg) >= (a.kind === "kripto" ? 0.15 : a.kind === "hisse" ? 0.08 : 0.03) && Math.abs(chg) < 0.85) {
+      out.push(chg > 0 ? `📈 ${a.emoji} ${a.name} fırladı: %${Math.round(chg * 100)} yükseldi!` : `📉 ${a.emoji} ${a.name} sert düştü: %${Math.round(-chg * 100)}`);
     }
   }
-  return news;
+  return out;
 }
 
-/** Portföyün güncel değeri */
+/** Portföyün güncel değeri (orta fiyat) */
 export function portfolioValue(s: GameState): number {
   let v = 0;
   for (const [k, h] of Object.entries(s.exchange.holdings)) v += h.qty * (s.exchange.prices[k] ?? 0);
