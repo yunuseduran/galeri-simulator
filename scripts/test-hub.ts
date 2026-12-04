@@ -1,4 +1,6 @@
 /** 3D şehir saf fonksiyon testleri. Çalıştırma: npm run test:hub */
+import * as fs from "node:fs";
+import * as path from "node:path";
 import * as THREE from "three";
 import { cameraPreset } from "../src/components/hub3d/camera";
 import { createQualityGovernor, shouldRender } from "../src/components/hub3d/render-policy";
@@ -93,3 +95,31 @@ const worst = corners.reduce((m, c) => {
   return Math.max(m, Math.abs(v.x), Math.abs(v.y) / 0.67);
 }, 0);
 assert(worst <= 1, `dikey kadrajda parsel köşeleri (en uç ${worst.toFixed(2)})`);
+
+// ---- model dosyaları ----
+const MODELS = path.join(process.cwd(), "public", "models");
+const walk = (d: string): string[] =>
+  fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+assert(fs.existsSync(path.join(MODELS, "LICENSES.md")), "lisans dosyası var");
+if (fs.existsSync(path.join(MODELS, "LICENSES.md"))) {
+  const lic = fs.readFileSync(path.join(MODELS, "LICENSES.md"), "utf8");
+  const kits = fs.readdirSync(MODELS, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
+  assert(kits.length > 0 && kits.every((k) => lic.includes(k)) && lic.includes("CC0"), "her paket lisans dosyasında, CC0");
+  const files = walk(MODELS);
+  const total = files.reduce((n, f) => n + fs.statSync(f).size, 0);
+  assert(total < 5 * 1024 * 1024, `modeller 5 MB altında (${(total / 1048576).toFixed(2)} MB)`);
+  const glbs = files.filter((f) => f.endsWith(".glb"));
+  const broken: string[] = [];
+  for (const f of glbs) {
+    const b = fs.readFileSync(f);
+    if (b.toString("ascii", 0, 4) !== "glTF") {
+      broken.push(f);
+      continue;
+    }
+    const json = JSON.parse(b.toString("utf8", 20, 20 + b.readUInt32LE(12)));
+    for (const r of [...(json.images ?? []), ...(json.buffers ?? [])]) {
+      if (r.uri && !r.uri.startsWith("data:") && !fs.existsSync(path.join(path.dirname(f), decodeURIComponent(r.uri)))) broken.push(`${f} -> ${r.uri}`);
+    }
+  }
+  assert(glbs.length > 0 && broken.length === 0, `${glbs.length} GLB geçerli, dış dosyaları yerinde ${broken.join(", ")}`);
+}
