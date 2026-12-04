@@ -216,4 +216,8 @@ assert(p.pos.distanceTo(p.tgt) <= 46, "kontrol uzaklık sınırı içinde");
 
 ## Ölçümler
 
-(Task 1 ve 8 doldurur.)
+### Önce (2026-12-04, 1280x800, genel görünüm)
+
+- Çizim çağrısı: 75 · üçgen: 1024
+- Kare süresi: ölçülemedi. Önizleme paneli görünür olmadığından tarayıcı kareleri kısıyor (8 sn'de 20 kare); bu sayı oyunun hızını göstermez.
+- Derlenmiş JS: 917.73 kB (gzip 258.36 kB)
