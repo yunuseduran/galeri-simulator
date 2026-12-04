@@ -158,6 +158,10 @@ function classify(error: { message?: string; code?: string; status?: number }): 
   if (error.status === 401 || error.status === 403 || m.includes("jwt") || m.includes("oturum yok")) {
     return new PermanentError("Oturumun sona erdi. Çıkış yapıp yeniden giriş yap.");
   }
+  // hesap başka cihazdan silinmiş: kayıt hiçbir zaman gidemez
+  if (error.code === "23503" || m.includes("foreign key")) {
+    return new PermanentError("Hesabın bulunamadı (silinmiş olabilir). Çıkış yapıp yeniden kayıt ol.");
+  }
   if (m.includes("geçersiz kayıt") || m.includes("çok büyük")) {
     return new PermanentError("Kayıt sunucuya kabul edilmedi.");
   }
@@ -540,4 +544,13 @@ export function useLeague(): { rows: LeagueRow[]; me: LeagueRow | null; myRank: 
   }, []);
 
   return { rows, me, myRank, total, loading, error };
+}
+
+/** Bir kümedeki oyuncular kupa puanına göre (ilk 100); Kümem görünümü için */
+export async function tierLeague(min: number, max: number | null): Promise<LeagueRow[] | null> {
+  if (!supabase) return null;
+  let q = supabase.from("league").select(COLUMNS).eq("flagged", false).gte("trophies", min);
+  if (max !== null) q = q.lt("trophies", max);
+  const { data, error } = await q.order("trophies", { ascending: false }).limit(100);
+  return error ? null : (data ?? []).map((r) => toRow(r as Record<string, unknown>));
 }

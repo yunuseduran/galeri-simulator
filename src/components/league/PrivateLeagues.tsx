@@ -59,11 +59,12 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
     void load();
   }, [load]);
 
-  const act = async (p: Promise<{ ok: boolean; error?: string }>, ok: string) => {
+  const act = async (p: Promise<{ ok: boolean; error?: string }>, ok: string): Promise<boolean> => {
     const r = await p;
     setMsg(r.ok ? ok : (r as { error: string }).error);
     void load();
     onChanged();
+    return r.ok;
   };
 
   const owner = rows?.find((r) => r.isOwner)?.userId === me;
@@ -159,14 +160,14 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
       <div className="row" style={{ gap: 8 }}>
         <button
           className="danger"
-          onClick={() => confirm("Ligden ayrılmak istediğine emin misin?") && act(leaveLeague(league.id), "Ligden ayrıldın.").then(onBack)}
+          onClick={() => confirm("Ligden ayrılmak istediğine emin misin?") && act(leaveLeague(league.id), "Ligden ayrıldın.").then((ok) => ok && onBack())}
         >
           🚪 Ligden Ayrıl
         </button>
         {owner && (
           <button
             className="danger"
-            onClick={() => confirm("Lig kapatılsın mı? Tüm üyeler çıkarılır.") && act(closeLeague(league.id), "Lig kapatıldı.").then(onBack)}
+            onClick={() => confirm("Lig kapatılsın mı? Tüm üyeler çıkarılır.") && act(closeLeague(league.id), "Lig kapatıldı.").then((ok) => ok && onBack())}
           >
             ❌ Ligi Kapat
           </button>
@@ -200,7 +201,11 @@ export function PrivateLeagues({ initialCode }: { initialCode?: string | null })
     const c = code.trim().toUpperCase();
     setPreview(null);
     if (!isInviteCode(c)) return;
-    void previewLeague(c).then((r) => r.ok && setPreview(r.value));
+    let current = true; // eski koda gelen geç yanıt yeni kodun önizlemesini ezmesin
+    void previewLeague(c).then((r) => current && r.ok && setPreview(r.value));
+    return () => {
+      current = false;
+    };
   }, [code]);
 
   if (cloud.status === "offline") {

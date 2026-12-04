@@ -23,8 +23,16 @@
     var m = /\/davet\/([A-Za-z0-9]{6})/.exec(location.pathname);
     var code = m ? m[1].toUpperCase() : "";
     document.getElementById("code").textContent = code || "Kod bulunamadı";
-    // Android'de aynı https bağlantısı, uygulama yüklüyse uygulamayı açar
-    document.getElementById("open").href = location.href;
+    // Android: tarayıcı aynı sitedeki bağlantıyı uygulamaya devretmez; intent:// ile uygulama açılır,
+    // yüklü değilse aynı sayfaya geri dönülür.
+    var open = document.getElementById("open");
+    if (/Android/i.test(navigator.userAgent) && code) {
+      open.href = "intent://" + location.host + "/davet/" + code +
+        "#Intent;scheme=https;package=com.duran.galerisimulator;S.browser_fallback_url=" +
+        encodeURIComponent(location.href) + ";end";
+    } else {
+      open.style.display = "none";
+    }
   </script>
 </body>
 </html>

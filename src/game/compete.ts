@@ -109,6 +109,8 @@ export interface CompeteState {
   reload: () => void;
 }
 
+let channelSeq = 0;
+
 const DAY_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" });
 
 /** Kendi puanın ve kapışmaların; kapışmalar değişince kendiliğinden yenilenir */
@@ -156,19 +158,43 @@ export function useCompete(): CompeteState {
         loading: false,
       });
     })();
+    return () => {
+      alive = false;
+    };
+  }, [tick]);
+
+  // canlı: kapışma satırı değişince (yığılmadan) yenile
+  useEffect(() => {
+    const client = cloudClient();
+    const me = sessionUserId();
+    if (!client || !me) return;
+    let pending = 0;
     const channel: RealtimeChannel = client
-      .channel(`duels-${me}-${tick}`)
+      .channel(`duels-live-${++channelSeq}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "duels" }, () => {
-        if (!alive) return;
-        window.dispatchEvent(new Event("galeri-duels-changed"));
-        reload();
+        if (pending) return;
+        pending = window.setTimeout(() => {
+          pending = 0;
+          window.dispatchEvent(new Event("galeri-duels-changed"));
+          reload();
+        }, 1500);
       })
       .subscribe();
     return () => {
-      alive = false;
+      window.clearTimeout(pending);
       void client.removeChannel(channel);
     };
-  }, [tick, reload]);
+  }, [reload]);
+
+  // süresi biten kapışma bekletilmeden sonuçlansın
+  useEffect(() => {
+    const next = state.duels
+      .filter((d) => d.status === "active")
+      .reduce((m, d) => Math.min(m, d.endsAt.getTime()), Infinity);
+    if (!Number.isFinite(next)) return;
+    const t = window.setTimeout(reload, Math.max(1000, next - Date.now() + 2000));
+    return () => window.clearTimeout(t);
+  }, [state.duels, reload]);
 
   return { ...state, tier: tierOf(state.trophies), reload };
 }
@@ -277,9 +303,10 @@ export function startDuelWatcher(): () => void {
   const client = cloudClient();
   const me = sessionUserId();
   if (!client || !me) return () => {};
+  const KEY = `${NOTIFIED_KEY}::${me}`;
   let seen: string[] = [];
   try {
-    seen = JSON.parse(localStorage.getItem(NOTIFIED_KEY) ?? "[]");
+    seen = JSON.parse(localStorage.getItem(KEY) ?? "[]");
   } catch {
     seen = [];
   }
@@ -288,7 +315,7 @@ export function startDuelWatcher(): () => void {
     const { data } = await client.from("duels").select("*").eq("status", "done").order("ends_at", { ascending: false }).limit(10);
     const fresh = ((data ?? []) as DuelRow[]).filter((d) => !seen.includes(d.id));
     // ilk açılışta eski sonuçlar bildirilmez; sonrası (boş geçmiş dahil) bildirilir
-    const initialized = localStorage.getItem(NOTIFIED_KEY) !== null;
+    const initialized = localStorage.getItem(KEY) !== null;
     if (fresh.length && initialized) {
       for (const d of fresh) {
         if (announced.has(d.id)) continue;
@@ -296,16 +323,16 @@ export function startDuelWatcher(): () => void {
         const v = toView(d, me, new Map());
         const text =
           v.result === "win"
-            ? `🏆 ${v.opponent} ile kapışmayı kazandın!${v.ranked ? " +30 kupa" : ""}`
+            ? `🏆 ${v.opponent} ile kapışmayı kazandın!${v.delta ? ` +${v.delta} kupa` : ""}`
             : v.result === "loss"
-              ? `Kapışmayı kaybettin.${v.ranked ? " −20 kupa" : ""} Rövanş için yeni rakip bul!`
+              ? `Kapışmayı kaybettin.${v.delta ? ` ${v.delta} kupa` : ""} Rövanş için yeni rakip bul!`
               : "Kapışma berabere bitti.";
         window.dispatchEvent(new CustomEvent("galeri-toast", { detail: { text, kind: v.result === "win" ? "olay" : "uyari" } }));
       }
     }
-    if (fresh.length || !localStorage.getItem(NOTIFIED_KEY)) {
+    if (fresh.length || !localStorage.getItem(KEY)) {
       seen = Array.from(new Set([...fresh.map((d) => d.id), ...seen])).slice(0, 50);
-      localStorage.setItem(NOTIFIED_KEY, JSON.stringify(seen));
+      localStorage.setItem(KEY, JSON.stringify(seen));
     }
     if ((r.ok && r.value > 0) || fresh.length) window.dispatchEvent(new Event("galeri-duels-changed"));
   };

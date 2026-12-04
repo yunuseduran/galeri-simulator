@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { cityByPlate, cityName } from "../data/cities";
 import { playerRank } from "../game/rivals";
-import { useCloudStatus, useLeague } from "../game/cloud";
+import { tierLeague, useCloudStatus, useLeague, type LeagueRow } from "../game/cloud";
 import { titleFor } from "../game/career";
 import { fmtMoney, useGame } from "../game/state";
 import { LeagueScene } from "./scenes/TabScenes";
@@ -13,11 +13,17 @@ function PlayersLeague() {
   const { rows: allRows, me, myRank, total, loading, error } = useLeague();
   const [scope, setScope] = useState<"all" | "tier">("all");
   const myTier = tierOf(me?.trophies ?? 0);
-  // Kümem: aynı kümedekiler kupa puanına göre
-  const rows =
-    scope === "all"
-      ? allRows
-      : allRows.filter((r) => tierOf(r.trophies).index === myTier.index).sort((a, b) => b.trophies - a.trophies);
+  // Kümem: aynı kümedekiler kupa puanına göre (sunucudan, puan aralığıyla)
+  const [tierRows, setTierRows] = useState<LeagueRow[]>([]);
+  useEffect(() => {
+    if (scope !== "tier") return;
+    let alive = true;
+    void tierLeague(myTier.min, myTier.next).then((r) => alive && r && setTierRows(r));
+    return () => {
+      alive = false;
+    };
+  }, [scope, myTier.min, myTier.next, allRows]);
+  const rows = scope === "all" ? allRows : tierRows;
   const cloud = useCloudStatus();
   const myId = me?.userId;
   const medal = (i: number) => (i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : `${i + 1}.`);
@@ -31,7 +37,7 @@ function PlayersLeague() {
             <div className="sub" style={{ marginBottom: 0 }}>
               {scope === "all"
                 ? "Tüm gerçek oyuncular toplam kâra göre sıralanır, liste canlı güncellenir."
-                : `${myTier.label} kümesindekiler kupa puanına göre (ilk 100 içinden).`}
+                : `${myTier.label} kümesindekiler kupa puanına göre.`}
             </div>
           </div>
           <div style={{ textAlign: "right" }}>

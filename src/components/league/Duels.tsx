@@ -100,8 +100,8 @@ export function Duels() {
           </div>
         </div>
         <div className="sub" style={{ marginBottom: 0, marginTop: 4 }}>
-          {t.next === null ? "Zirvedesin: Efsane!" : `Bir sonraki kümeye ${t.next - cs.trophies} kupa`} · Bugün{" "}
-          {Math.max(0, 3 - cs.todayStarted)} kapışma hakkın kaldı · Kazan +30, kaybet −20
+          {t.next === null ? "Zirvedesin: Efsane!" : `Bir sonraki kümeye ${t.next - cs.trophies} kupa`} · Aynı anda 1, günde en çok 3
+          puanlı kapışma · Kazan +30, kaybet −20
         </div>
         {myOpen && <div className="sub" style={{ marginBottom: 0 }}>Açık puanlı kapışman bitince yenisini başlatabilirsin.</div>}
         {msg && <div style={{ color: "var(--red)", fontSize: 13, marginTop: 6 }}>{msg}</div>}
