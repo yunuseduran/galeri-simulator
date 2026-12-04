@@ -79,8 +79,8 @@ export const TOUR_STEPS: TourStep[] = [
     panel: "borsa",
     emoji: "📈",
     title: "8) Borsa & Kripto",
-    text: "Atıl nakdini hisse, kripto ve dövizde değerlendir. Fiyatlar her gün değişir; kripto hem en çok kazandıran hem en çok kaybettiren yerdir.",
-    tip: "Hepsini tek varlığa yatırma — kriptoda bir gecede %30 düşüş olabilir.",
+    text: "Atıl nakdini hisse, kripto, döviz ve altında değerlendir. Piyasa havası (boğa/ayı) ve haberler fiyatları oynatır; söylentiler her zaman doğru çıkmaz. Borsa kârı lige sayılmaz.",
+    tip: "Sık al-sat kaybettirir (alış-satış farkı). Meme coinler bir gecede sıfırlanabilir.",
   },
   {
     fly: "ihracat",
