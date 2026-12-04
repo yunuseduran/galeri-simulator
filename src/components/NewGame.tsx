@@ -1,20 +1,20 @@
 import { useState } from "react";
-import type { Difficulty } from "../types";
 import { CITIES } from "../data/cities";
-import { useGame } from "../game/state";
+import { fmtMoney, START_MONEY, useGame } from "../game/state";
+import { currentUser } from "../game/auth";
+import { joinLeague } from "../game/compete";
+import { peekPendingInvite, takePendingInvite } from "../game/pendingInvite";
 
-const DIFFS: { key: Difficulty; title: string; desc: string }[] = [
-  { key: "kolay", title: "🟢 Kolay", desc: "2.500.000 ₺ sermaye, düşük kira, bol müşteri" },
-  { key: "normal", title: "🟡 Normal", desc: "1.500.000 ₺ sermaye, dengeli piyasa" },
-  { key: "zor", title: "🔴 Zor", desc: "900.000 ₺ sermaye, yüksek kira, az müşteri" },
-];
+function toast(text: string, kind: "olay" | "uyari") {
+  window.dispatchEvent(new CustomEvent("galeri-toast", { detail: { text, kind } }));
+}
 
 export function NewGame() {
   const { dispatch } = useGame();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => currentUser() ?? "");
   const [gallery, setGallery] = useState("");
   const [city, setCity] = useState(34);
-  const [diff, setDiff] = useState<Difficulty>("normal");
+  const [code, setCode] = useState(() => peekPendingInvite() ?? "");
   const [showHelp, setShowHelp] = useState(false);
 
   const canStart = name.trim().length > 0 && gallery.trim().length > 0;
@@ -33,7 +33,7 @@ export function NewGame() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="ör. Yunus Emre"
+            placeholder="Adınız"
             maxLength={24}
           />
         </div>
@@ -42,7 +42,7 @@ export function NewGame() {
           <input
             value={gallery}
             onChange={(e) => setGallery(e.target.value)}
-            placeholder="ör. Duran Otomotiv"
+            placeholder="ör. Yıldız Otomotiv"
             maxLength={28}
           />
         </div>
@@ -58,34 +58,45 @@ export function NewGame() {
         </div>
 
         <div className="field">
-          <label>Zorluk</label>
-          <div className="diff-cards">
-            {DIFFS.map((d) => (
-              <div
-                key={d.key}
-                className={`diff-card ${diff === d.key ? "selected" : ""}`}
-                onClick={() => setDiff(d.key)}
-              >
-                <div className="t">{d.title}</div>
-                <div className="d">{d.desc}</div>
-              </div>
-            ))}
-          </div>
+          <label>Lig kodu (isteğe bağlı)</label>
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8))}
+            placeholder="Arkadaşının özel lig kodu"
+            maxLength={8}
+          />
         </div>
+
+        <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 0 10px" }}>
+          Herkes aynı koşulda başlar: {fmtMoney(START_MONEY)} sermaye.
+        </p>
 
         <button
           className="primary"
           style={{ width: "100%", padding: 12, fontSize: 16 }}
           disabled={!canStart}
-          onClick={() =>
+          onClick={() => {
+            takePendingInvite(); // davet bu ekranda karşılandı; oyunda tekrar sorulmasın
+            const leagueCode = code.trim();
             dispatch({
               type: "NEW_GAME",
               playerName: name.trim(),
               galleryName: gallery.trim(),
               homeCity: city,
-              difficulty: diff,
-            })
-          }
+            });
+            if (leagueCode) {
+              void joinLeague(leagueCode).then((r) => {
+                // oyun ekranı (bildirim katmanı) açıldıktan sonra göster
+                window.setTimeout(
+                  () =>
+                    r.ok
+                      ? toast("🏁 Lige katıldın! Lig sekmesinden sıralamaya bakabilirsin.", "olay")
+                      : toast("🏁 Lige katılınamadı: " + r.error, "uyari"),
+                  600
+                );
+              });
+            }
+          }}
         >
           🔑 Galeriyi Aç!
         </button>

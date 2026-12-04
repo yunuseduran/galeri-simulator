@@ -95,7 +95,7 @@ export function auctionTransportFor(km: number, level: number): number {
 }
 
 export type Action =
-  | { type: "NEW_GAME"; playerName: string; galleryName: string; homeCity: number; difficulty: Difficulty }
+  | { type: "NEW_GAME"; playerName: string; galleryName: string; homeCity: number }
   | { type: "RESET" }
   | { type: "LOAD_SAVE"; save: GameState }
   | { type: "TRAVEL"; plate: number }
@@ -195,14 +195,16 @@ export function rentDailyRate(s: GameState, o: OwnedCar): number {
   return roundMoney(carValue(o.car, s.marketModifiers, s.day) * 0.0034, 100);
 }
 
+/** Herkes aynı sermayeyle başlar (zorluk seçimi yok) */
+export const START_MONEY = 2_000_000;
+
 export function newGameState(
   playerName: string,
   galleryName: string,
   homeCity: number,
-  difficulty: Difficulty
+  difficulty: Difficulty = "normal"
 ): GameState {
-  const money =
-    difficulty === "kolay" ? 2500000 : difficulty === "zor" ? 900000 : 1500000;
+  const money = START_MONEY;
   const base: GameState = {
     version: SAVE_VERSION,
     started: true,
@@ -380,7 +382,7 @@ export function applyAction(state: GameState, action: Action): GameState {
 function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "NEW_GAME":
-      return newGameState(action.playerName, action.galleryName, action.homeCity, action.difficulty);
+      return newGameState(action.playerName, action.galleryName, action.homeCity, "normal");
 
     case "RESET":
       return { ...emptyState };
