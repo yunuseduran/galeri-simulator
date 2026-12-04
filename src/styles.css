@@ -2153,3 +2153,18 @@ table.city-table th {
   color: var(--muted);
   margin-top: 6px;
 }
+
+/* ---- Küme atlama tebriği ---- */
+.promo-body {
+  text-align: center;
+}
+.promo-tier {
+  font-size: 30px;
+  font-weight: 900;
+  margin: 6px 0 10px;
+  color: var(--accent);
+}
+.promo-note {
+  font-size: 13px;
+  color: var(--muted);
+}

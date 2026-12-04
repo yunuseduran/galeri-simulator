@@ -30,3 +30,16 @@ assert(fri.toISOString() === "2026-12-06T21:00:00.000Z", "hafta pazartesi 00:00 
 const sunLate = weekEndsAt(new Date("2026-12-06T20:59:00Z"));
 const monEarly = weekEndsAt(new Date("2026-12-06T21:00:00Z"));
 assert(sunLate.toISOString() === "2026-12-06T21:00:00.000Z" && monEarly.toISOString() === "2026-12-13T21:00:00.000Z", "pazar gecesi / pazartesi sınırı");
+
+// ---- küme atlama tebriği ----
+import { promotionStep } from "../src/game/tiers";
+{
+  const first = promotionStep(null, 250);
+  assert(!first.show && first.seen === 0, "ilk görüşte tebrik yok, küme kaydedilir");
+  const up = promotionStep(0, 320);
+  assert(up.show && up.tier.label === "Amatör 2" && up.seen === 1, "Amatör 1 → 2: tebrik");
+  assert(!promotionStep(1, 350).show, "aynı kümede tebrik yok");
+  const down = promotionStep(3, 650);
+  assert(!down.show && down.seen === 2, "düşünce tebrik yok, yeni küme kaydedilir");
+  assert(promotionStep(2, 950).show && promotionStep(2, 950).tier.label === "Usta 1", "tekrar yükselince yine tebrik");
+}

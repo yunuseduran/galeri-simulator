@@ -34,3 +34,12 @@ export function tierOf(trophies: number): Tier {
 }
 
 export const TIER_EMOJI: Record<TierGroup, string> = { Amatör: "🥉", Usta: "🥈", Profesyonel: "🥇", Efsane: "👑" };
+
+/**
+ * Küme atlama tebriği: daha önce görülen kümeyle (seen) bugünkü puanı karşılaştırır.
+ * İlk görüşte ve düşüşte tebrik yoktur; her durumda yeni küme kaydedilir.
+ */
+export function promotionStep(seen: number | null, trophies: number): { show: boolean; tier: Tier; seen: number } {
+  const tier = tierOf(trophies);
+  return { show: seen !== null && tier.index > seen, tier, seen: tier.index };
+}

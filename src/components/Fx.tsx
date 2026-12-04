@@ -62,8 +62,13 @@ export function FxLayer() {
       const d = (e as CustomEvent<{ text: string; kind: string }>).detail;
       if (d?.text) pushToast(d.text, d.kind ?? "olay");
     };
+    const c = () => burst(true);
     window.addEventListener("galeri-toast", h);
-    return () => window.removeEventListener("galeri-toast", h);
+    window.addEventListener("galeri-confetti", c);
+    return () => {
+      window.removeEventListener("galeri-toast", h);
+      window.removeEventListener("galeri-confetti", c);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

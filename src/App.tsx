@@ -20,6 +20,7 @@ import { League } from "./components/League";
 import { Career } from "./components/Career";
 import { Ledger } from "./components/Ledger";
 import { FxLayer } from "./components/Fx";
+import { PromotionModal } from "./components/league/Promotion";
 import { startDuelWatcher, useMyTrophies } from "./game/compete";
 import { tierOf } from "./game/tiers";
 import { peekPendingInvite, takePendingInvite } from "./game/pendingInvite";
@@ -362,6 +363,7 @@ export default function App() {
       )}
 
       <FxLayer />
+      <PromotionModal trophies={trophies} />
     </div>
   );
 }

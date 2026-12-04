@@ -10,9 +10,8 @@ import { compactMoney } from "./compactMoney";
 import { Modal } from "./ui";
 import { TurkeyMap } from "./TurkeyMap";
 import { Settings } from "./Settings";
+import { openCoffee, SHOW_COFFEE } from "../game/coffee";
 
-// Geliştiriciye 300 ₺'lik kahve bağışı linki (Shopier ürün sayfası).
-const COFFEE_URL = "https://www.shopier.com/yedsoft/48218396";
 
 /** Para değişimini yumuşak sayaçla gösterir + uçan delta üretir */
 function useMoneyFx(target: number) {
@@ -186,16 +185,18 @@ export function TopBar() {
         <button className="primary" onClick={() => setConfirmEnd(true)}>
           🌙 <span className="hide-xs">Günü </span>Bitir
         </button>
-        <button
-          className="hide-m"
-          title="Geliştiriciye 300 ₺ kahve ısmarla 🙏"
-          onClick={() => {
-            sfx.click();
-            window.open(COFFEE_URL, "_blank", "noopener,noreferrer");
-          }}
-        >
-          ☕ Kahve Ismarla
-        </button>
+        {SHOW_COFFEE && (
+          <button
+            className="hide-m"
+            title="Geliştiriciye 300 ₺ kahve ısmarla 🙏"
+            onClick={() => {
+              sfx.click();
+              openCoffee();
+            }}
+          >
+            ☕ Kahve Ismarla
+          </button>
+        )}
         <span className="stat hide-m" style={{ marginLeft: 4 }}>
           <span className="label">Oyuncu</span>
           <span className="value">👤 {currentUser()}</span>
