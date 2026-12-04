@@ -1,6 +1,5 @@
 {
-  "cleanUrls": true,
-  "rewrites": [{ "source": "/davet/:code", "destination": "/davet.html" }],
+  "rewrites": [{ "source": "/davet/:code", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/.well-known/assetlinks.json",
