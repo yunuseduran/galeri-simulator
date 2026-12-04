@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Logo } from "./Logo";
 import { CITIES } from "../data/cities";
 import { fmtMoney, START_MONEY, useGame } from "../game/state";
 import { currentUser } from "../game/auth";
@@ -21,7 +22,7 @@ export function NewGame() {
 
   return (
     <div className="newgame">
-      <div className="logo">🚗💨</div>
+      <Logo size={92} />
       <h1>GALERİ HAYATI SİMÜLATÖRÜ</h1>
       <p className="tagline">
         Türkiye'nin 81 ilinde araba al, tamir et, parlat... ve kârına sat!

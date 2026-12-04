@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Logo } from "./Logo";
 import { login, register } from "../game/auth";
 import { hasLegacyAccounts, useLeague } from "../game/cloud";
 import { peekPendingInvite } from "../game/pendingInvite";
@@ -29,7 +30,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
 
   return (
     <div className="newgame">
-      <div className="logo">🚗💨</div>
+      <Logo size={92} />
       <h1>GALERİ HAYATI SİMÜLATÖRÜ</h1>
       <p className="tagline">
         Hesabınla giriş yap, kaldığın yerden devam et ve diğer oyuncularla yarış!

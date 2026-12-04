@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Galeri Hayatı logosu (src/components/Logo.tsx ile aynı çizim, 120'lik tuvalden 0.6 ölçekle) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.6" android:scaleY="0.6" android:translateX="18" android:translateY="20.7">
+        <!-- çatı -->
+        <path android:fillColor="#F5A524" android:pathData="M12,47 L60,17 L108,47 L100,47 L60,25 L20,47 Z"/>
+        <!-- bina -->
+        <path android:fillColor="#1B2740" android:strokeColor="#F5A524" android:strokeWidth="3"
+            android:pathData="M23,47 L97,47 Q100,47 100,50 L100,91 Q100,94 97,94 L23,94 Q20,94 20,91 L20,50 Q20,47 23,47 Z"/>
+        <!-- tabela -->
+        <path android:fillColor="#FFD166"
+            android:pathData="M34.5,33 L85.5,33 Q89,33 89,36.5 L89,44.5 Q89,48 85.5,48 L34.5,48 Q31,48 31,44.5 L31,36.5 Q31,33 34.5,33 Z"/>
+        <path android:fillColor="#0F1626" android:pathData="M40,39 L80,39 L80,42 L40,42 Z"/>
+        <!-- araba -->
+        <path android:fillColor="#F5A524"
+            android:pathData="M33,86 L33,77 Q34,72.5 41,71.5 L49,64 Q51.5,62 55,62 L69,62 Q73,62 76,64.5 L83,71.5 Q89,72.5 89,77 L89,86 Z"/>
+        <path android:fillColor="#0F1626" android:pathData="M52,70.5 L56.5,66 L68.5,66 L73.5,70.5 Z"/>
+        <path android:fillColor="#FFFFFF" android:pathData="M84,75 L89,75 L89,78.2 L84,78.2 Z"/>
+        <path android:fillColor="#FF5D5D" android:pathData="M33,75 L37,75 L37,78.2 L33,78.2 Z"/>
+        <path android:fillColor="#0F1626" android:pathData="M39,86 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z M71,86 a6,6 0 1,0 12,0 a6,6 0 1,0 -12,0 Z"/>
+        <path android:fillColor="#FFD166" android:pathData="M42.4,86 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z M74.4,86 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z"/>
+        <!-- zemin -->
+        <path android:fillColor="#F5A524" android:fillAlpha="0.55" android:pathData="M26,92 L94,92 L94,94 L26,94 Z"/>
+    </group>
+</vector>
