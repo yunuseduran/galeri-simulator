@@ -4,6 +4,10 @@ import * as path from "node:path";
 import * as THREE from "three";
 import { cameraPreset } from "../src/components/hub3d/camera";
 import { createQualityGovernor, shouldRender } from "../src/components/hub3d/render-policy";
+import { facilitySignature } from "../src/components/hub3d/buildings";
+import { labelText } from "../src/components/hub3d/labels";
+import { fitInside, scatter } from "../src/components/hub3d/props";
+import { newGameState } from "../src/game/state";
 import { makeCar, makePerson } from "../src/components/hub3d/fallbacks";
 import { fitModel, loadModels, MODEL_FILES } from "../src/components/hub3d/models";
 import { createLighting, markShadows } from "../src/components/hub3d/environment";
@@ -126,6 +130,25 @@ if (fs.existsSync(path.join(MODELS, "LICENSES.md"))) {
   assert(glbs.length > 0 && broken.length === 0, `${glbs.length} GLB geçerli, dış dosyaları yerinde ${broken.join(", ")}`);
 }
 
+// ---- tabela, yerleşim, bina yenileme ----
+assert(labelText("🅿️ Otopark ★★") === "Otopark ★★" && labelText("🛞 Yedek Parça") === "Yedek Parça", "tabelada emoji yok, yıldız kalır");
+assert(labelText("⚖️ Avukat") === "Avukat" && labelText("+₺") === "+₺", "işaretler korunur");
+const placed = new THREE.Box3().setFromObject(fitInside(new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4)), 5, 4, 10));
+const ps = placed.getSize(new THREE.Vector3());
+assert(ps.x <= 5 + 1e-6 && ps.z <= 4 + 1e-6 && Math.abs(ps.z - 4) < 1e-6 && Math.abs(placed.min.y) < 1e-6, "yapı parsel içinde, dönmeden");
+const instances = scatter(new THREE.Mesh(new THREE.BoxGeometry(1, 2, 1), new THREE.MeshLambertMaterial()), 1, [
+  { x: 1, z: 2 },
+  { x: -4, z: 3, turn: 1 },
+]);
+const inst = instances.children[0] as THREE.InstancedMesh;
+assert(inst.isInstancedMesh && inst.count === 2, "tekrarlanan nesne tek InstancedMesh");
+const spread = new THREE.Box3().setFromObject(instances);
+assert(Math.abs(spread.min.y) < 1e-6 && Math.abs(spread.max.y - 1) < 1e-6 && spread.min.x < -4 && spread.max.x > 1, "örnekler yerinde ve istenen boyda");
+const gs = newGameState("T", "Test", 34, "normal");
+const one = { ...gs, inventory: [{} as never] };
+assert(facilitySignature(gs, "showroom") !== facilitySignature(one, "showroom"), "envanter değişince vitrin yenilenir");
+assert(facilitySignature(gs, "atolye") === facilitySignature(one, "atolye"), "envanter tamirhaneyi yenilemez");
+
 // ---- model yükleyici ----
 const missing = Object.values(MODEL_FILES).filter((f) => !fs.existsSync(path.join(MODELS, f)));
 assert(missing.length === 0, `listedeki her model diskte ${missing.join(", ")}`);
@@ -154,3 +177,10 @@ async function loaderTests() {
   console.warn = warn;
 }
 void loaderTests();
+
+// açılışta ışık saatin değerine hemen oturur (geçiş yalnızca oyun sırasında)
+const fresh = new THREE.Scene();
+const l2 = createLighting(fresh);
+l2.update(21, 0.016);
+const s2 = fresh.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as THREE.DirectionalLight;
+assert(s2.intensity < 0.5 && (fresh.background as THREE.Color).getHex() === 0x0c1030, "gece açılan oyun gece başlar");

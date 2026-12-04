@@ -1,177 +1,200 @@
 import * as THREE from "three";
 import { facilityLevel, type FacilityKey } from "../../game/facilities";
 import type { GameState } from "../../types";
-import { makeCar } from "./fallbacks";
 import { markShadows } from "./environment";
-import { makeLabelSprite } from "./labels";
-import type { ModelLibrary } from "./models";
+import { makeCar } from "./fallbacks";
+import { labelText, makeEmojiSprite, makeLabel } from "./labels";
 import { FACILITY_COLORS, FACILITY_NAMES, FACILITY_PANEL, LOTS, type Clickable } from "./layout";
+import type { ModelKey, ModelLibrary } from "./models";
+import { block, scatter, type Spot } from "./props";
+
+const KEYS = Object.keys(LOTS) as FacilityKey[];
+
+/** Parsellerde görünen araç sayısı */
+function shownCars(g: GameState, key: FacilityKey, level: number): number {
+  if (level === 0) return 0;
+  if (key === "showroom") return Math.min(3, g.inventory.length);
+  if (key === "otopark") return Math.min(level, Math.max(0, g.inventory.length - 4));
+  return 0;
+}
+
+/** Değişince tesisin yeniden kurulması gereken her şey */
+export function facilitySignature(g: GameState, key: FacilityKey): string {
+  const level = facilityLevel(g, key);
+  return `${level}:${shownCars(g, key, level)}`;
+}
+
+function flat(w: number, h: number, d: number, color: number, x = 0, y = h / 2, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+  m.position.set(x, y, z);
+  return m;
+}
+
+function at<T extends THREE.Object3D>(obj: T, x: number, z: number, y = 0, turn = 0): T {
+  obj.position.set(x, y, z);
+  obj.rotation.y = turn;
+  return obj;
+}
+
+/** Küçük süs modeli; yüklenemediyse hiç konmaz */
+function prop(lib: ModelLibrary | null, key: ModelKey, w: number, x: number, z: number): THREE.Group | null {
+  return lib?.clone(key) ? at(block(lib, key, w, w, w * 2, 0), x, z, 0.1) : null;
+}
 
 /** Tesis binaları: seviyeye göre kurulur, seviye değişince inşaat animasyonuyla yenilenir */
 export function createFacilities(scene: THREE.Scene, getState: () => GameState, clickables: Clickable[]) {
   let lib: ModelLibrary | null = null;
-  const windowMats: THREE.MeshLambertMaterial[] = [];
+  // vitrin camı ve kapı lambaları: tek malzeme, geceleri yanar
+  const glow = new THREE.MeshLambertMaterial({
+    color: 0xbfe0ff,
+    emissive: 0xffd98a,
+    emissiveIntensity: 0,
+    transparent: true,
+    opacity: 0.55,
+  });
+  const windowMats = [glow];
   const buildingGroups = new Map<FacilityKey, THREE.Group>();
-  const lastLevels = new Map<FacilityKey, number>();
+  const signatures = new Map<FacilityKey, string>();
+  const levels = new Map<FacilityKey, number>();
   // inşaat animasyonu: bina tozu dumanıyla yerden yükselir, üstünde çekiç sallanır
   const constructionAnims: { g: THREE.Group; t: number; hammer: THREE.Sprite; x: number; z: number; w: number }[] = [];
   const dust: { s: THREE.Sprite; vx: number; vz: number; life: number }[] = [];
+
+  function emptyLot(g: THREE.Group, key: FacilityKey, w: number, d: number) {
+    g.add(flat(w, 0.08, d, 0x9a8a6a));
+    const spots: Spot[] = [];
+    const along = (from: number, to: number, make: (v: number) => Spot) => {
+      const n = Math.max(1, Math.round((to - from) / 1.05));
+      for (let i = 0; i < n; i++) spots.push(make(from + ((i + 0.5) * (to - from)) / n));
+    };
+    along(-w / 2, w / 2, (x) => ({ x, z: -d / 2 + 0.1 }));
+    along(-w / 2, -w * 0.18, (x) => ({ x, z: d / 2 - 0.1 }));
+    along(w * 0.18, w / 2, (x) => ({ x, z: d / 2 - 0.1 }));
+    along(-d / 2, d / 2, (z) => ({ x: -w / 2 + 0.1, z, turn: Math.PI / 2 }));
+    along(-d / 2, d / 2, (z) => ({ x: w / 2 - 0.1, z, turn: Math.PI / 2 }));
+    const fence = lib?.clone("fence");
+    if (fence) g.add(scatter(fence, 0.6, spots));
+    else for (const s of spots) g.add(at(flat(1, 0.4, 0.1, 0xd8cdb0), s.x, s.z, 0.2, s.turn));
+    // satılık tabelası
+    g.add(flat(0.12, 1.2, 0.12, 0x5b4a30), flat(1.5, 0.75, 0.1, 0xf5a524, 0, 1.35, 0));
+    g.add(at(makeLabel(`Satılık Arsa · ${labelText(FACILITY_NAMES[key])}`, 0.75), 0, 0, 2.35));
+  }
+
+  /** Seviyesi 1 ve üstü tesis; dönen değer tabela yüksekliği */
+  function builtLot(g: THREE.Group, key: FacilityKey, w: number, d: number, level: number): number {
+    const color = FACILITY_COLORS[key];
+    const cars = shownCars(getState(), key, level);
+    const grow = 1 + 0.14 * (level - 1);
+    const maxH = 3.4;
+    g.add(flat(w, 0.1, d, key === "otopark" ? 0x4b5162 : 0xb9bec9));
+    g.add(flat(w, 0.12, 0.18, color, 0, 0.07, d / 2 - 0.09)); // parsel rengi
+
+    if (key === "otopark") {
+      for (let i = 0; i < 3; i++) g.add(flat(0.1, 0.02, d - 1, 0xe8edf7, -w / 2 + (i + 1) * (w / 4), 0.11, 0));
+      for (let i = 0; i < cars; i++) g.add(at(makeCar(lib, i + 3), -w / 2 + 1.2 + i * 2.2, 0, 0.1, Math.PI / 2));
+      return 2;
+    }
+
+    /** Binayı koyar; dönen kutu parsel koordinatlarındadır */
+    const place = (model: ModelKey, bw: number, bd: number, x: number, z: number): THREE.Box3 => {
+      const b = block(lib, model, bw, bd, maxH, color);
+      b.scale.y = grow;
+      g.add(at(b, x, z, 0.1));
+      b.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(b);
+      g.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), glow), x, box.max.z + 0.08, 1));
+      return box;
+    };
+    const add = (o: THREE.Object3D | null) => o && g.add(o);
+
+    if (key === "showroom") {
+      const shop = place(level > 1 ? "shop-wide" : "shop-low", w * 0.9, d * 0.52, 0, -d * 0.2);
+      // zemin kat vitrin camı, ön cepheye yapışık
+      const glass = new THREE.Mesh(new THREE.BoxGeometry((shop.max.x - shop.min.x) * 0.92, 0.75, 0.04), glow);
+      g.add(at(glass, 0, shop.max.z + 0.03, 0.5));
+      for (let i = 0; i < cars; i++) g.add(at(makeCar(lib, i), -w * 0.3 + i * w * 0.3, d * 0.31, 0.1, -0.35));
+      add(prop(lib, "planter", 0.7, -w / 2 + 0.5, d / 2 - 0.6));
+      add(prop(lib, "planter", 0.7, w / 2 - 0.5, d / 2 - 0.6));
+      return shop.max.y;
+    }
+    if (key === "atolye") {
+      const top = place("garage", w * 0.85, d * 0.65, 0, -d * 0.14).max.y;
+      add(prop(lib, "cone", 0.3, -w * 0.3, d * 0.32));
+      add(prop(lib, "cone", 0.3, w * 0.3, d * 0.32));
+      return top;
+    }
+    if (key === "yikama") {
+      g.add(flat(w * 0.7, 0.04, d * 0.32, 0x5aa9ff, 0, 0.12, d * 0.27)); // ıslak zemin
+      return place("wash", w * 0.92, d * 0.5, 0, -d * 0.2).max.y;
+    }
+    if (key === "parca") {
+      add(prop(lib, "cone", 0.3, w * 0.38, d * 0.3));
+      return place("parts", w * 0.85, d * 0.65, 0, -d * 0.12).max.y;
+    }
+    if (key === "kafeterya") {
+      add(prop(lib, "parasol", 1.1, -w * 0.25, d * 0.28));
+      add(prop(lib, "parasol", 1.1, w * 0.25, d * 0.28));
+      return place("shop-small", w * 0.75, d * 0.55, 0, -d * 0.18).max.y;
+    }
+    // pompa: arkada dükkân, önde kanopi ve pompalar (parsel içinde)
+    place("shop-corner", w * 0.55, d * 0.36, 0, -d * 0.3);
+    for (const px of [-1.5, 1.5]) g.add(flat(0.4, 1, 0.4, 0xff5c4d, px, 0.6, d * 0.14), flat(0.42, 0.2, 0.42, 0xffffff, px, 1.2, d * 0.14));
+    for (const px of [-w / 2 + 0.5, w / 2 - 0.5]) g.add(flat(0.16, 2.5, 0.16, 0x8b99b8, px, 1.35, d * 0.14));
+    g.add(flat(w * 0.95, 0.22, 2.1, 0xf4f6fb, 0, 2.7, d * 0.14), flat(w * 0.95, 0.1, 2.12, color, 0, 2.55, d * 0.14));
+    return 2.9;
+  }
 
   function buildFacility(key: FacilityKey, animate = false) {
     const old = buildingGroups.get(key);
     // tıklama önceliği listedeki sıraya bağlı: yeni bina eskisinin yerine girer
     const slot = old ? clickables.findIndex((c) => c.obj === old) : -1;
-    if (old) scene.remove(old);
+    if (old) {
+      scene.remove(old);
+      const running = constructionAnims.findIndex((a) => a.g === old);
+      if (running >= 0) scene.remove(constructionAnims.splice(running, 1)[0].hammer);
+    }
     const [x, z, w, d] = LOTS[key];
     const level = facilityLevel(getState(), key);
-    const color = FACILITY_COLORS[key];
     const g = new THREE.Group();
     g.position.set(x, 0, z);
 
-    if (level === 0) {
-      // boş arsa: koyu zemin + tabela
-      const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(w, 0.08, d),
-        new THREE.MeshLambertMaterial({ color: 0x1d2618 })
-      );
-      pad.position.y = 0.04;
-      g.add(pad);
-      const sign = new THREE.Mesh(
-        new THREE.BoxGeometry(1.6, 1.0, 0.08),
-        new THREE.MeshLambertMaterial({ color: 0x4a6741 })
-      );
-      sign.position.set(0, 0.9, d / 2 - 0.3);
-      g.add(sign);
-      const label = makeLabelSprite(FACILITY_NAMES[key].split(" ")[0] + " + İnşa Et", 0.85);
-      label.position.set(0, 2.1, 0);
-      g.add(label);
-    } else if (key === "otopark") {
-      // düz otopark: çizgili asfalt + park halinde araçlar
-      const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(w, 0.08, d),
-        new THREE.MeshLambertMaterial({ color: 0x2b3448 })
-      );
-      pad.position.y = 0.04;
-      g.add(pad);
-      for (let i = 0; i < 3; i++) {
-        const line = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.12, d - 1),
-          new THREE.MeshBasicMaterial({ color: 0x5a6a8a })
-        );
-        line.rotation.x = -Math.PI / 2;
-        line.position.set(-w / 2 + (i + 1) * (w / 4), 0.09, 0);
-        g.add(line);
-      }
-      const extra = Math.max(0, getState().inventory.length - 4);
-      for (let i = 0; i < Math.min(extra, level); i++) {
-        const car = makeCar(lib, i + 3);
-        car.scale.setScalar(0.85);
-        car.position.set(-w / 2 + 1.4 + i * 2.4, 0.04, 0);
-        car.rotation.y = Math.PI / 2;
-        g.add(car);
-      }
-      const label = makeLabelSprite(`🅿️ Otopark ${"★".repeat(level)}`, 0.8);
-      label.position.set(0, 2.2, 0);
-      g.add(label);
-    } else {
-      const h = 1.9 + level * 0.55;
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(w, h, d),
-        new THREE.MeshLambertMaterial({ color: 0x2a3550 })
-      );
-      body.position.y = h / 2;
-      g.add(body);
-      // renkli çatı bandı
-      const roof = new THREE.Mesh(
-        new THREE.BoxGeometry(w + 0.3, 0.35, d + 0.3),
-        new THREE.MeshLambertMaterial({ color })
-      );
-      roof.position.y = h + 0.17;
-      g.add(roof);
-      // ön cam / pencere (geceleri yanar)
-      const winMat = new THREE.MeshLambertMaterial({
-        color: 0x8fb8e8,
-        emissive: 0xffdc82,
-        emissiveIntensity: 0,
-        transparent: true,
-        opacity: 0.9,
-      });
-      windowMats.push(winMat);
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.8, h - 0.9), winMat);
-      win.position.set(0, h / 2, d / 2 + 0.01);
-      g.add(win);
-
-      // türe özel süsler
-      if (key === "showroom") {
-        // vitrindeki gerçek araçlar
-        const count = Math.min(3, getState().inventory.length);
-        for (let i = 0; i < count; i++) {
-          const car = makeCar(lib, i);
-          car.scale.setScalar(0.8);
-          car.position.set(-w / 2 + 1.8 + i * 2.6, 0.05, d / 2 + 0.9);
-          g.add(car);
-        }
-      } else if (key === "pompa") {
-        // kanopi + pompalar
-        for (const px of [-1.6, 1.6]) {
-          const pump = new THREE.Mesh(
-            new THREE.BoxGeometry(0.5, 1.1, 0.5),
-            new THREE.MeshLambertMaterial({ color: 0xff8c5c })
-          );
-          pump.position.set(px, 0.55, d / 2 + 1.6);
-          g.add(pump);
-        }
-        const canopy = new THREE.Mesh(
-          new THREE.BoxGeometry(w, 0.25, 3),
-          new THREE.MeshLambertMaterial({ color: 0xe8edf7 })
-        );
-        canopy.position.set(0, 2.6, d / 2 + 1.6);
-        g.add(canopy);
-        for (const px of [-w / 2 + 0.4, w / 2 - 0.4]) {
-          const pole = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.08, 0.08, 2.6, 8),
-            new THREE.MeshLambertMaterial({ color: 0x8b99b8 })
-          );
-          pole.position.set(px, 1.3, d / 2 + 1.6);
-          g.add(pole);
-        }
-      }
-
-      const label = makeLabelSprite(`${FACILITY_NAMES[key]} ${"★".repeat(level)}`, 0.9);
-      label.position.set(0, h + 1.5, 0);
-      g.add(label);
+    if (level === 0) emptyLot(g, key, w, d);
+    else {
+      const top = builtLot(g, key, w, d, level);
+      g.add(at(makeLabel(`${FACILITY_NAMES[key]} ${"★".repeat(level)}`, 0.9), 0, 0, top + 0.9));
     }
 
     markShadows(g);
     scene.add(g);
     buildingGroups.set(key, g);
-    lastLevels.set(key, level);
+    levels.set(key, level);
+    signatures.set(key, facilitySignature(getState(), key));
     const entry = { obj: g, hit: { panel: FACILITY_PANEL[key], facility: key, label: FACILITY_NAMES[key] } };
     if (slot >= 0) clickables[slot] = entry;
     else clickables.push(entry);
 
     if (animate && level > 0) {
       g.scale.y = 0.05;
-      const hammer = makeLabelSprite("🔨", 0.9);
+      const hammer = makeEmojiSprite("🔨", 0.9);
       hammer.position.set(x, 4.4, z);
       scene.add(hammer);
       constructionAnims.push({ g, t: 0, hammer, x, z, w });
     }
   }
 
-  (Object.keys(LOTS) as FacilityKey[]).forEach((k) => buildFacility(k));
+  KEYS.forEach((k) => buildFacility(k));
 
   return {
     windowMats,
     setModels(models: ModelLibrary) {
       lib = models;
-      (Object.keys(LOTS) as FacilityKey[]).forEach((k) => buildFacility(k));
+      KEYS.forEach((k) => buildFacility(k));
     },
     update(dt: number) {
       const g = getState();
-      // seviye değiştiyse binayı inşaat animasyonuyla yeniden kur
-      for (const key of Object.keys(LOTS) as FacilityKey[]) {
-        if (lastLevels.get(key) !== facilityLevel(g, key)) buildFacility(key, true);
+      for (const key of KEYS) {
+        // seviye değiştiyse inşaat animasyonu; yalnızca araçlar değiştiyse sessizce yenile
+        if (signatures.get(key) !== facilitySignature(g, key)) buildFacility(key, levels.get(key) !== facilityLevel(g, key));
       }
 
       // inşaat animasyonları: bina yükselir, çekiç sallanır, toz savrulur
@@ -184,7 +207,7 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
         a.hammer.position.y = 4.2 + Math.sin(a.t * 12) * 0.5;
         a.hammer.material.rotation = Math.sin(a.t * 12) * 0.5;
         if (p < 1 && Math.random() < 0.4) {
-          const s = makeLabelSprite("💨", 0.45);
+          const s = makeEmojiSprite("💨", 0.45);
           const ang = Math.random() * Math.PI * 2;
           s.position.set(a.x + Math.cos(ang) * (a.w / 2), 0.3, a.z + Math.sin(ang) * 1.6);
           scene.add(s);
@@ -208,162 +231,6 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
           dust.splice(i, 1);
         }
       }
-    },
-  };
-}
-
-/** Sabit yapılar: pano, bayrak, ofis, avukat, borsa, ihracat */
-export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
-  // ---- ek tıklanabilirler: reklam panosu (Pazar) + bayrak (Lig) + ofis (Ofis) ----
-  const billboard = new THREE.Group();
-  billboard.position.set(17.5, 0, 8.6);
-  const bbPole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.15, 0.15, 3.4, 8),
-    new THREE.MeshLambertMaterial({ color: 0x4a5675 })
-  );
-  bbPole.position.y = 1.7;
-  billboard.add(bbPole);
-  const bbPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(4.4, 2.2, 0.2),
-    new THREE.MeshLambertMaterial({ color: 0x151c2e })
-  );
-  bbPanel.position.y = 4.2;
-  billboard.add(bbPanel);
-  const bbLabel = makeLabelSprite("🛒 İLANLAR", 0.9);
-  bbLabel.position.set(0, 4.2, 0.3);
-  billboard.add(bbLabel);
-  markShadows(billboard);
-  scene.add(billboard);
-  clickables.push({ obj: billboard, hit: { panel: "pazar", label: "🛒 İlan Pazarı" } });
-
-  const flag = new THREE.Group();
-  flag.position.set(17.5, 0, -4);
-  const fPole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.1, 0.1, 5, 8),
-    new THREE.MeshLambertMaterial({ color: 0x8b99b8 })
-  );
-  fPole.position.y = 2.5;
-  flag.add(fPole);
-  const fCloth = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.2, 1.2),
-    new THREE.MeshLambertMaterial({ color: 0xf5a524, side: THREE.DoubleSide })
-  );
-  fCloth.position.set(1.15, 4.3, 0);
-  flag.add(fCloth);
-  const fLabel = makeLabelSprite("🏆 Lig", 0.8);
-  fLabel.position.set(0, 6, 0);
-  flag.add(fLabel);
-  markShadows(flag);
-  scene.add(flag);
-  clickables.push({ obj: flag, hit: { panel: "lig", label: "🏆 Lig" } });
-
-  const office = new THREE.Group();
-  office.position.set(10.5, 0, -5.5);
-  const oBody = new THREE.Mesh(
-    new THREE.BoxGeometry(4, 2.4, 3.4),
-    new THREE.MeshLambertMaterial({ color: 0x2a3550 })
-  );
-  oBody.position.y = 1.2;
-  office.add(oBody);
-  const oRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(4.3, 0.3, 3.7),
-    new THREE.MeshLambertMaterial({ color: 0x3ecf8e })
-  );
-  oRoof.position.y = 2.55;
-  office.add(oRoof);
-  const oLabel = makeLabelSprite("🏦 Ofis", 0.8);
-  oLabel.position.set(0, 3.8, 0);
-  office.add(oLabel);
-  markShadows(office);
-  scene.add(office);
-  clickables.push({ obj: office, hit: { panel: "ofis", label: "🏦 Ofis" } });
-
-  // Avukat bürosu: tıklanınca Hukuk paneli açılır
-  const lawyerOffice = new THREE.Group();
-  lawyerOffice.position.set(17.5, 0, 2.5);
-  const lBody = new THREE.Mesh(
-    new THREE.BoxGeometry(3.2, 2.6, 3),
-    new THREE.MeshLambertMaterial({ color: 0x2a3550 })
-  );
-  lBody.position.y = 1.3;
-  lawyerOffice.add(lBody);
-  const lRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(3.5, 0.3, 3.3),
-    new THREE.MeshLambertMaterial({ color: 0xb08d57 })
-  );
-  lRoof.position.y = 2.75;
-  lawyerOffice.add(lRoof);
-  for (const px of [-1.1, 0, 1.1]) {
-    const col = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.12, 2.4, 8),
-      new THREE.MeshLambertMaterial({ color: 0xe8edf7 })
-    );
-    col.position.set(px, 1.2, 1.7);
-    lawyerOffice.add(col);
-  }
-  const lLabel = makeLabelSprite("⚖️ Avukat", 0.8);
-  lLabel.position.set(0, 4, 0);
-  lawyerOffice.add(lLabel);
-  markShadows(lawyerOffice);
-  scene.add(lawyerOffice);
-  clickables.push({ obj: lawyerOffice, hit: { panel: "avukat", label: "⚖️ Avukat" } });
-
-  // Borsa kulesi: cam gövde, tepede yanıp sönen ticker
-  const bourse = new THREE.Group();
-  bourse.position.set(-3, 0, -11);
-  const bTower = new THREE.Mesh(
-    new THREE.BoxGeometry(3.4, 6, 3.4),
-    new THREE.MeshLambertMaterial({ color: 0x2c4a6e })
-  );
-  bTower.position.y = 3;
-  bourse.add(bTower);
-  const bGlass = new THREE.Mesh(
-    new THREE.PlaneGeometry(3, 5.2),
-    new THREE.MeshLambertMaterial({ color: 0x8fb8e8, emissive: 0x3ecf8e, emissiveIntensity: 0.25 })
-  );
-  bGlass.position.set(0, 3, 1.71);
-  bourse.add(bGlass);
-  const bLabel = makeLabelSprite("📈 Borsa", 0.9);
-  bLabel.position.set(0, 7.3, 0);
-  bourse.add(bLabel);
-  markShadows(bourse);
-  scene.add(bourse);
-  clickables.push({ obj: bourse, hit: { panel: "borsa", label: "📈 Borsa" } });
-
-  // İhracat limanı: depo + konteynerler
-  const port = new THREE.Group();
-  port.position.set(6, 0, -11);
-  const pShed = new THREE.Mesh(
-    new THREE.BoxGeometry(5, 2.2, 3),
-    new THREE.MeshLambertMaterial({ color: 0x3a4560 })
-  );
-  pShed.position.y = 1.1;
-  port.add(pShed);
-  [0xc0473e, 0x3e6ec0, 0x3ec06b, 0xc0a23e].forEach((col, i) => {
-    const box = new THREE.Mesh(
-      new THREE.BoxGeometry(1.6, 1.1, 1.1),
-      new THREE.MeshLambertMaterial({ color: col })
-    );
-    box.position.set(-2 + i * 1.4, 0.55 + (i % 2) * 1.1, 2.4);
-    port.add(box);
-  });
-  const crane = new THREE.Mesh(
-    new THREE.BoxGeometry(0.25, 4.5, 0.25),
-    new THREE.MeshLambertMaterial({ color: 0xff8c5c })
-  );
-  crane.position.set(2.8, 2.25, 1);
-  port.add(crane);
-  const pLabel = makeLabelSprite("🚢 İhracat", 0.85);
-  pLabel.position.set(0, 4.2, 0);
-  port.add(pLabel);
-  markShadows(port);
-  scene.add(port);
-  clickables.push({ obj: port, hit: { panel: "ihracat", label: "🚢 İhracat" } });
-
-  return {
-    update(t: number) {
-      // bayrak dalgalanır
-      fCloth.rotation.y = Math.sin(t * 3) * 0.25;
     },
   };
 }

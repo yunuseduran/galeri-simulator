@@ -3,7 +3,7 @@ import { facilityLevel } from "../../game/facilities";
 import type { GameState } from "../../types";
 import { markShadows } from "./environment";
 import { makeCar, makePerson } from "./fallbacks";
-import { makeLabelSprite } from "./labels";
+import { makeEmojiSprite, makeLabel } from "./labels";
 import type { ModelLibrary } from "./models";
 import { LOTS, type Clickable } from "./layout";
 
@@ -41,7 +41,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
   for (let i = 0; i < sparkCount; i++) {
     sparkPos[i * 3] = LOTS.atolye[0];
     sparkPos[i * 3 + 1] = 1;
-    sparkPos[i * 3 + 2] = LOTS.atolye[1] + 2.6;
+    sparkPos[i * 3 + 2] = LOTS.atolye[1] + 1.6;
     sparkVel.push((Math.random() - 0.5) * 2, Math.random() * 2.5, (Math.random() - 0.5) * 2);
   }
   sparkGeo.setAttribute("position", new THREE.BufferAttribute(sparkPos, 3));
@@ -64,7 +64,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
     b.position.set(
       LOTS.yikama[0] + (Math.random() - 0.5) * 3,
       0.5 + Math.random() * 2,
-      LOTS.yikama[1] + 2.8
+      LOTS.yikama[1] + 1.4
     );
     b.visible = false;
     bubbles.push(b);
@@ -74,7 +74,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
   // bulutlar
   const clouds: THREE.Sprite[] = [];
   for (let i = 0; i < 3; i++) {
-    const s = makeLabelSprite("☁️", 2.2);
+    const s = makeEmojiSprite("☁️", 2.2);
     s.position.set(-20 + i * 18, 13 + i * 1.5, -6 - i * 3);
     clouds.push(s);
     scene.add(s);
@@ -87,7 +87,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
   scene.add(pompaCar);
   let pompaPhase = 0; // 0 bekle, 1 geliyor, 2 dolduruyor, 3 gidiyor
   let pompaT = 4;
-  const moneySprite = makeLabelSprite("+₺", 0.7);
+  const moneySprite = makeLabel("+₺", 0.8);
   moneySprite.visible = false;
   scene.add(moneySprite);
   let moneyT = 0;
@@ -151,7 +151,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
           if (py < 0.05) {
             px = LOTS.atolye[0] + (Math.random() - 0.5) * 1.5;
             py = 1 + Math.random() * 0.5;
-            pz = LOTS.atolye[1] + 2.6;
+            pz = LOTS.atolye[1] + 1.6;
             sparkVel[i * 3] = (Math.random() - 0.5) * 2;
             sparkVel[i * 3 + 1] = Math.random() * 2.5;
             sparkVel[i * 3 + 2] = (Math.random() - 0.5) * 2;
@@ -171,7 +171,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
           b.position.set(
             LOTS.yikama[0] + (Math.random() - 0.5) * 3,
             0.4,
-            LOTS.yikama[1] + 2.8
+            LOTS.yikama[1] + 1.4
           );
         }
       }
@@ -186,7 +186,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
       if (facilityLevel(g, "pompa") > 0) {
         pompaT -= dt;
         const slotX = LOTS.pompa[0];
-        const slotZ = LOTS.pompa[1] + 5.4;
+        const slotZ = LOTS.pompa[1] + 2.2;
         if (pompaPhase === 0 && pompaT <= 0) {
           pompaPhase = 1;
           pompaCar.visible = true;

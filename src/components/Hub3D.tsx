@@ -5,7 +5,8 @@ import type { FacilityKey } from "../game/facilities";
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import { createActors } from "./hub3d/actors";
-import { createFacilities, createLandmarks } from "./hub3d/buildings";
+import { createFacilities } from "./hub3d/buildings";
+import { createLandmarks } from "./hub3d/landmarks";
 import { cameraPreset } from "./hub3d/camera";
 import { createEnvironment, markShadows } from "./hub3d/environment";
 import { attachInput } from "./hub3d/input";
@@ -49,7 +50,7 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
 
     // ---- temel kurulum ----
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0x0f1420, 45, 90);
+    scene.fog = new THREE.Fog(0x0f1420, 70, 140);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
     camera.position.set(16, 15, 24);
 
@@ -137,7 +138,9 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
     void loadModels().then((lib) => {
       if (disposed) return lib.dispose();
       models = lib;
+      environment.setModels(lib);
       facilities.setModels(lib);
+      landmarks.setModels(lib);
       actors.setModels(lib);
       setLoading(false);
       renderer.render(scene, camera);
