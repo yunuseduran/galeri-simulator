@@ -7,6 +7,14 @@ import { perceivedValue } from "./valuation";
 import { chance, pick, rand, randInt, roundMoney, uid } from "./rng";
 import { cafeGenerosityBonus, cafePatienceBonus } from "./facilities";
 
+/** Müşteri ilan fiyatından fazlasını ödemez ve önermez (teklif 1.000 ₺'ye yuvarlı, ilanın en çok %97'si) */
+export function clampToAsk<T extends { maxPay: number; openingOffer: number }>(c: T, ask: number): T {
+  if (ask <= 0) return c;
+  const maxPay = Math.min(c.maxPay, ask);
+  const cap = Math.floor((ask * 0.97) / 1000) * 1000;
+  return { ...c, maxPay, openingOffer: Math.min(c.openingOffer, cap, maxPay) };
+}
+
 /** İlan fiyatı / algılanan değer */
 export function priceRatio(state: GameState, o: OwnedCar): number {
   const pv = perceivedValue(o.car, state.marketModifiers, state.day);
@@ -53,12 +61,14 @@ export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
   let openingOffer = roundMoney(maxPay * rand(0.78, 0.9), 1000);
   // Müşteri ilan fiyatından fazlasını ödemez; ucuz ilanda fırsatı kaçırmamak için ilan fiyatını öder
   const ask = owned.askingPrice;
-  if (ask > 0 && ask < pv) {
+  if (ask > 0 && ask <= pv * 0.95) {
+    // gerçekten ucuz ilan: müşteri fırsatı kaçırmamak için ilan fiyatını öder
     maxPay = ask;
-    openingOffer = Math.round(ask * rand(0.9, 0.97));
+    openingOffer = Math.min(ask, roundMoney(ask * rand(0.9, 0.97), 1000));
   } else if (ask > 0) {
-    maxPay = Math.min(maxPay, ask);
-    openingOffer = Math.min(openingOffer, Math.floor(ask * 0.97), maxPay);
+    const c = clampToAsk({ maxPay, openingOffer }, ask);
+    maxPay = c.maxPay;
+    openingOffer = c.openingOffer;
   }
 
   return {
@@ -79,7 +89,7 @@ export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
 /** Gün başında galeriye gelecek müşterileri üretir */
 export function dailyCustomers(state: GameState): Customer[] {
   const sellable = state.inventory.filter(
-    (o) => o.listed && isAvailable(o, state.day) && !hasCase(state, { carId: o.car.id }) // ilanda olmayan ve davalı araç satılamaz
+    (o) => o.listed && !o.legal && isAvailable(o, state.day) && !hasCase(state, { carId: o.car.id }) // ilansız, hukuki sorunlu ve davalı araca müşteri gelmez
   );
   if (sellable.length === 0) return [];
   const weights = sellable.map((o) => arrivalWeight(priceRatio(state, o)));

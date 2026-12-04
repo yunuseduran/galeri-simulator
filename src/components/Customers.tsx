@@ -40,8 +40,8 @@ export function Customers() {
       <WalkInSellers onOpen={setWalkId} />
       {state.customers.length === 0 && (
         <div className="empty">
-          Şu an galeride müşteri yok. Günü bitirince yeni müşteriler gelir — vitrininiz ne kadar
-          dolu ve itibarınız ne kadar yüksekse o kadar çok kişi uğrar.
+          Şu an galeride müşteri yok. İlanda aracın yoksa müşteri gelmez — Galeri'den 📢 İlana koy.
+          Fiyatın makul ve itibarın yüksekse günü bitirince daha çok kişi uğrar.
         </div>
       )}
       <div className="grid">
@@ -174,7 +174,7 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
     if (r.type === "accept") {
       sfx.cash();
       setChat((c) => [...c, { who: "them", text: `${r.message} (${fmtMoney(r.price)})` }]);
-      setAgreed(r.price);
+      agree(r.price);
     } else if (r.type === "counter") {
       setChat((c) => [...c, { who: "them", text: `${r.message} ${fmtMoney(r.price)}` }]);
       setPrice(Math.round(((asked + r.price) / 2 / 1000)) * 1000);
@@ -193,7 +193,16 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
     if (checkTitiz()) return;
     sfx.cash();
     setChat((c) => [...c, { who: "me", text: `Tamam, ${fmtMoney(nego.lastOffer)} olsun, hayırlı olsun!` }]);
-    setAgreed(nego.lastOffer);
+    agree(nego.lastOffer);
+  }
+
+  /** Anlaşma ilan fiyatını aşamaz: müşteri ilanda yazanı hatırlatır */
+  function agree(x: number) {
+    const ask = o?.askingPrice ?? x;
+    if (ask > 0 && x > ask) {
+      setChat((c) => [...c, { who: "them", text: `İlanda ${fmtMoney(ask)} yazıyor, ${fmtMoney(ask)} veririm.` }]);
+      setAgreed(ask);
+    } else setAgreed(x);
   }
 
   function finalize(price: number, senet?: 4 | 8 | 12) {
@@ -281,7 +290,6 @@ function NegoModal({ customer, onClose }: { customer: Customer; onClose: () => v
           </div>
           <AskBar ask={o.askingPrice} price={price} offer={nego.lastOffer} />
           <BelowAsk value={price} ask={o.askingPrice} label="Söyleyeceğin fiyat" />
-          <BelowAsk value={nego.lastOffer} ask={o.askingPrice} label="Müşterinin teklifi" />
           <PriceNudges value={price} onChange={setPrice} />
           {car.hiddenFaults.length > 0 && (
             <div style={{ fontSize: 12.5, color: "var(--accent2)", marginTop: 8 }}>
@@ -362,7 +370,7 @@ function AskBar({ ask, price, offer }: { ask: number; price: number; offer: numb
 /** Aracını satmak için galeriye gelenler */
 function WalkInSellers({ onOpen }: { onOpen: (id: string) => void }) {
   const { state } = useGame();
-  const sellers = state.listings.filter((l) => l.walkIn);
+  const sellers = state.listings.filter((l) => l.walkIn && !l.negotiationDead);
   if (sellers.length === 0) return null;
   const atHome = state.currentCity === state.homeCity;
   const full = state.inventory.length >= state.gallerySlots;

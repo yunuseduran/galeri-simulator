@@ -233,4 +233,53 @@ function advisorWeekly(mult: number, reps: number): number {
   assert(applyAction(away, { type: "BUY", listingId: w.id, price: w.askingPrice, deliver: "nakliye" }) === away, "başka ildeyken galerideki satıcıyla anlaşılamaz");
 }
 
+
+// ---- inceleme düzeltmeleri ----
+{
+  // I1: fiyat düşünce bekleyen müşterinin tavanı ve teklifi yeni fiyata iner
+  const s = gallery([1.08]);
+  const o = s.inventory[0];
+  s.customers = [{ ...generateCustomer(s, o), id: "c9", maxPay: o.askingPrice, openingOffer: Math.round(o.askingPrice * 0.95) }];
+  const low = Math.round(o.askingPrice * 0.9);
+  const r = applyAction(s, { type: "SET_ASKING", carId: o.car.id, price: low });
+  const c = r.customers[0];
+  assert(c.maxPay <= low && c.openingOffer <= Math.floor(low * 0.97), "fiyat düşünce bekleyen müşterinin tavanı ve teklifi iner");
+
+  // I2: danışmanın satışı galeri büyüdükçe katlanmaz
+  const w12 = (() => {
+    let sales = 0;
+    for (let k = 0; k < 15; k++) {
+      let st = withAdvisor(Array(12).fill(1.08));
+      st.gallerySlots = 20;
+      for (let d = 0; d < 28; d++) {
+        st.marketModifiers = [];
+        st = applyAction(st, { type: "END_DAY" });
+        sales += advisorSold(st).length;
+        while (st.inventory.length < 12) st.inventory.push(owned(st, 1.08));
+      }
+    }
+    return sales / 15 / 4;
+  })();
+  assert(w12 <= 3, `12 araçlık galeride de danışman haftada en çok ~3 satar (${w12.toFixed(2)})`);
+
+  // I3: değerin hemen altındaki fiyat herkesi ilan fiyatına razı etmez
+  const near = gallery([0.99]);
+  let atAsk = 0;
+  for (let i = 0; i < 500; i++) if (generateCustomer(near, near.inventory[0]).maxPay === near.inventory[0].askingPrice) atAsk++;
+  assert(atAsk < 450, `değerin %1 altında herkes ilan fiyatını ödemez (${atAsk}/500)`);
+
+  // I4: hukuki sorunu çözülmemiş araca müşteri gelmez
+  const lg = gallery([1.0]);
+  lg.inventory[0].legal = "haciz";
+  lg.inventory[0].legalDeadline = lg.day + 3;
+  let n = 0;
+  for (let i = 0; i < 50; i++) n += dailyCustomers(lg).length;
+  assert(n === 0, "hukuki sorunlu araca müşteri gelmez");
+
+  // M8: teklifler 1.000 ₺'ye yuvarlı
+  let round = true;
+  for (let i = 0; i < 200; i++) if (generateCustomer(gallery([0.9]), gallery([0.9]).inventory[0]).openingOffer % 1000 !== 0) round = false;
+  assert(round, "müşteri teklifleri 1.000 ₺'ye yuvarlı");
+}
+
 console.log(process.exitCode ? "\nBAŞARISIZ" : "\nTÜM TESTLER GEÇTİ");

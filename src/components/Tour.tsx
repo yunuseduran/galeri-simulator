@@ -32,7 +32,7 @@ export const TOUR_STEPS: TourStep[] = [
     panel: "galeri",
     emoji: "🏢",
     title: "2) Galerim — vitrin",
-    text: "Aldığın araçlar vitrinde sergilenir. Etiket fiyatını buradan ayarlar, aracı 10/20/30 günlüğüne kiraya verir ya da toptancıya satarsın.",
+    text: "Aldığın araçlar vitrinde sergilenir. İlan fiyatını buradan ayarlar, 📢 İlana koyarsın (ilanda olmayana müşteri gelmez); aracı 10/20/30 günlüğüne kiraya verir ya da toptancıya satarsın.",
     tip: "Vitrin kapasitesi sınırlıdır: Tesis'ten Vitrin ve Ek Otopark'ı büyüt.",
   },
   {

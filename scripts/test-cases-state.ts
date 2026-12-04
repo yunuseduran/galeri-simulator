@@ -186,6 +186,7 @@ import { settlementAmount } from "../src/game/cases";
   for (let i = 0; i < 30; i++) n += dailyCustomers(s).filter((c) => c.carId === carId).length;
   const ctrl = clone(s);
   ctrl.cases = [];
+  ctrl.inventory[0].legal = undefined; // karşılaştırma: sorunsuz araç
   let m = 0;
   for (let i = 0; i < 30; i++) m += dailyCustomers(ctrl).filter((c) => c.carId === carId).length;
   assert(n === 0 && m > 0, `davası süren araca müşteri gelmez (davasız: ${m})`);

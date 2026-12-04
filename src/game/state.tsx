@@ -19,7 +19,7 @@ import { COSMETIC_LABELS, LEGAL_LABELS, PART_LABELS, STAFF_DEFS, isAvailable } f
 const PART_KEYS_FOR_DAMAGE: PartKey[] = ["fren", "suspansiyon", "lastik", "motor"];
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
 import { generateListing, generateWalkIn, LUXURY_UNLOCK_MONEY, randomPersonName } from "./carFactory";
-import { dailyCustomers, priceRatio } from "./customers";
+import { clampToAsk, dailyCustomers, priceRatio } from "./customers";
 import { applyDailyEvents, weeklyExpense } from "./events";
 import { canTakeLoan, makeLoan, type LoanOffer } from "./bank";
 import { AUCTION_PERIOD, generateAuction } from "./auction";
@@ -317,10 +317,16 @@ function log(s: GameState, e: Omit<LogEntry, "day">): void {
   s.log = [{ day: s.day, ...e }, ...s.log].slice(0, 200);
 }
 
+/** Yeni alınan aracın varsayılan ilan fiyatı: değerin %8 üstü; ucuz araçta 1.000 ₺'ye yuvarlanır ki "pahalı" bandına kaçmasın */
+export function defaultAsk(value: number): number {
+  return roundMoney(value * 1.08, value < 150000 ? 1000 : 5000);
+}
+
 /** Danışman primi (satış fiyatının oranı) */
 export const DANISMAN_FEE = 0.02;
-/** Danışmanın bir ilanı günlük satma tabanı (fiyat çarpanıyla çarpılır; simülasyonla ayarlandı) */
-export const DANISMAN_BASE = 0.1;
+/** Danışmanın günlük satış olasılığı (rastgele bir ilanlı araç seçilir, fiyat çarpanıyla çarpılır; simülasyonla ayarlandı).
+ *  Günde tek zar: galeri büyüdükçe satış katlanmaz. */
+export const DANISMAN_BASE = 0.3;
 
 /** Danışmanın satış olasılığı çarpanı: fiyat oranı makulse 1, pahalılaştıkça düşer */
 export function danismanSaleChance(ratio: number): number {
@@ -389,7 +395,7 @@ function completeSale(
   log(s, {
     text:
       opts.via === "danisman"
-        ? `👨‍💼 Danışmanınız ${label} aracını ilan fiyatından ${buyer} adlı müşteriye sattı: ${fmtMoney(price)} (prim ${fmtMoney(fee)}). Kâr: ${profit.toLocaleString("tr-TR")} ₺.`
+        ? `👨‍💼 Danışmanınız ${label} aracını ilan fiyatından ${buyer} adlı müşteriye sattı: ${fmtMoney(price)} (prim ${fmtMoney(fee)}). ${profit >= 0 ? "Kâr" : "Zarar"}: ${Math.abs(profit).toLocaleString("tr-TR")} ₺.`
         : `💰 ${label}, ${buyer} adlı müşteriye satıldı! Kâr: ${profit.toLocaleString("tr-TR")} ₺.${senetText}`,
     amount: cashNow - fee,
     kind: "gelir",
@@ -449,16 +455,11 @@ function advisorSale(s: GameState): void {
         !s.jobs.some((j) => j.carId === o.car.id) &&
         o.askingPrice > 0
     );
-  for (let k = candidates.length - 1; k > 0; k--) {
-    const r = Math.floor(Math.random() * (k + 1));
-    [candidates[k], candidates[r]] = [candidates[r], candidates[k]];
-  }
-  for (const { o } of candidates) {
-    if (Math.random() < DANISMAN_BASE * danismanSaleChance(priceRatio(s, o))) {
-      const oi = s.inventory.findIndex((x) => x.car.id === o.car.id);
-      completeSale(s, oi, o.askingPrice, { buyerName: randomPersonName(), via: "danisman" });
-      return;
-    }
+  if (candidates.length === 0) return;
+  const { o } = candidates[Math.floor(Math.random() * candidates.length)];
+  if (Math.random() < DANISMAN_BASE * danismanSaleChance(priceRatio(s, o))) {
+    const oi = s.inventory.findIndex((x) => x.car.id === o.car.id);
+    completeSale(s, oi, o.askingPrice, { buyerName: randomPersonName(), via: "danisman" });
   }
 }
 
@@ -655,7 +656,7 @@ function reducer(state: GameState, action: Action): GameState {
         boughtPrice: action.price,
         boughtDay: s.day,
         totalSpent: total,
-        askingPrice: roundMoney(carValue({ ...l.car, hiddenFaults: [] }, s.marketModifiers, s.day) * 1.08, 5000),
+        askingPrice: defaultAsk(carValue({ ...l.car, hiddenFaults: [] }, s.marketModifiers, s.day)),
         inTransitUntilDay: !selfDrive && km > 250 ? s.day + 1 : undefined,
         listed: false,
         legal: l.legal,
@@ -740,6 +741,8 @@ function reducer(state: GameState, action: Action): GameState {
       const o = s.inventory.find((x) => x.car.id === action.carId);
       if (!o) return state;
       o.askingPrice = Math.max(0, Math.round(action.price));
+      // bekleyen müşteriler yeni ilan fiyatından fazlasını ödemez / önermez
+      s.customers = s.customers.map((c) => (c.carId === o.car.id ? clampToAsk(c, o.askingPrice) : c));
       return s;
     }
 
@@ -1223,10 +1226,7 @@ function reducer(state: GameState, action: Action): GameState {
         boughtPrice: action.price,
         boughtDay: s.day,
         totalSpent: total,
-        askingPrice: roundMoney(
-          carValue({ ...car, hiddenFaults: [] }, s.marketModifiers, s.day) * 1.08,
-          5000
-        ),
+        askingPrice: defaultAsk(carValue({ ...car, hiddenFaults: [] }, s.marketModifiers, s.day)),
         inTransitUntilDay: km > 250 ? s.day + 1 : undefined,
       });
       a.resolved.push(car.id);
@@ -1581,6 +1581,11 @@ export function migrateSave(parsed: GameState): GameState | null {
     }
     parsed.notes = parsed.notes ?? [];
     for (const o of parsed.inventory) if (o.listed === undefined) o.listed = true; // eski kayıt: araçlar ilanda başlar
+    // bekleyen müşteriler ilan fiyatı kuralına uyar
+    parsed.customers = (parsed.customers ?? []).map((c) => {
+      const o = parsed.inventory.find((x) => x.car.id === c.carId);
+      return o ? clampToAsk(c, o.askingPrice) : c;
+    });
     // Eski kayıt (dava dosyası öncesi): süresi işleyen hukuki araçlar ve geciken senetler yer oldukça dosyaya dönüşür.
     // Yalnız bir kez: yeni kayıtlarda kısa yoldaki kalemler yeniden yüklemede değişmez.
     const legacyCases = parsed.cases === undefined;
