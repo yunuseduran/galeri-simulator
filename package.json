@@ -10,11 +10,12 @@
     "export:unity": "esbuild scripts/export-unity.ts --bundle --platform=node --format=cjs --outfile=scripts/.export-unity.cjs && node scripts/.export-unity.cjs",
     "test:luxury": "esbuild scripts/test-luxury.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-luxury.cjs && node scripts/.test-luxury.cjs",
     "test:nego": "esbuild scripts/test-negotiation.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-nego.cjs && node scripts/.test-nego.cjs",
-    "test": "npm run test:luxury && npm run test:nego &&npm run test:legal && npm run test:exchange && npm run test:buy-sur && npm run test:hub",
+    "test": "npm run test:luxury && npm run test:nego &&npm run test:legal && npm run test:exchange && npm run test:buy-sur && npm run test:hub && npm run test:cloud-logic",
     "test:exchange": "esbuild scripts/test-exchange.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-exchange.cjs && node scripts/.test-exchange.cjs",
     "test:legal": "esbuild scripts/test-legal-senet.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-legal.cjs && node scripts/.test-legal.cjs",
     "db:migrate": "node scripts/db-migrate.cjs",
     "test:cloud-db": "node scripts/test-cloud-db.cjs",
+    "test:cloud-logic": "esbuild scripts/test-cloud-logic.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-cloud-logic.cjs && node scripts/.test-cloud-logic.cjs",
     "test:hub": "esbuild scripts/test-hub.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-hub.cjs --log-override:empty-import-meta=silent && node scripts/.test-hub.cjs",
     "test:buy-sur": "esbuild scripts/test-buy-sur.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-buy-sur.cjs && node scripts/.test-buy-sur.cjs"
   },
@@ -22,6 +23,7 @@
     "@capacitor/android": "^8.4.0",
     "@capacitor/cli": "^8.4.0",
     "@capacitor/core": "^8.4.0",
+    "@supabase/supabase-js": "^2.120.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.186.0"
