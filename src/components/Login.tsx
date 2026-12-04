@@ -64,7 +64,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="ör. yunus34"
+            placeholder="ör. galerici34"
             maxLength={20}
             onKeyDown={(e) => e.key === "Enter" && submit()}
           />

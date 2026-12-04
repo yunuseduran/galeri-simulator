@@ -63,9 +63,33 @@ const { assert } = t;
     bg = (await q("select badges, week_badges, last_week_badges from league where user_id=$1", [U.rb])).rows[0];
     assert(Number(bg.week_badges) === 0 && Number(bg.last_week_badges) === 3, "yeni oyun geçen haftanın rozetini korur, haftalık eksiye düşmez");
     await mk("rb2");
-    const odd = await submit("rb2", save(1, { achievements: { x: "abc", y: -3, z: 2 } }), 1);
+    const odd = await submit("rb2", save(1, { achievements: { satis: "abc", alim: -3, kar: 2 } }), 1);
     bg = (await q("select badges from league where user_id=$1", [U.rb2])).rows[0];
     assert(odd.status === "ok" && Number(bg.badges) === 2, "bozuk rozet değerleri 0 sayılır, kayıt reddedilmez");
+
+    // ---- rozet hilesi ve sıfırlama ----
+    const lgRow = async (n) => (await q("select badges, week_badges, last_week_badges from league where user_id=$1", [U[n]])).rows[0];
+    await mk("rc");
+    await submit("rc", save(1, { achievements: { uydurma: 500 } }), 1);
+    assert(Number((await lgRow("rc")).badges) === 0, "tanınmayan başarım rozet sayılmaz");
+    await submit("rc", save(2, { achievements: { satis: 99 } }), 2);
+    assert(Number((await lgRow("rc")).badges) <= 15, "tek seferde en çok +10 ve başarım başına tavan");
+    await submit("rc", save(3, { badges: 5 }), 3);
+    const rcBefore = Number((await lgRow("rc")).badges);
+    await submit("rc", save(4, { achievements: {} }), 4);
+    assert(Number((await lgRow("rc")).badges) === rcBefore, "aynı oyunda rozet geri düşmez (hafta sonu boşaltma hilesi)");
+    await mk("rd");
+    await submit("rd", save(1, { badges: 6 }), 1);
+    await rpc("rd", "reset_save");
+    await submit("rd", save(1, { badges: 4 }), 2);
+    assert(Number((await lgRow("rd")).week_badges) === 0, "sıfırlayan oyuncu eski rozet seviyesine kadar haftalık rozet kazanmaz");
+    await submit("rd", save(2, { badges: 8 }), 3);
+    assert(Number((await lgRow("rd")).week_badges) === 2, "eski seviyenin üstündeki rozetler sayılır");
+    await mk("re");
+    await submit("re", save(1, { badges: 3 }), 1);
+    await q("update saves set week_id = week_id - 7, week_start_badges = 9 where user_id=$1", [U.re]);
+    await submit("re", save(2, { badges: 3 }), 2);
+    assert(Number((await lgRow("re")).last_week_badges) === 0, "geçen haftanın rozeti eksiye düşmez");
 
     // hızla gün atlatma (hileli istemci) işaretlenir
     await mk("r");
