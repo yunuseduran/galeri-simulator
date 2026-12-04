@@ -117,4 +117,73 @@ function gallery(mults: number[], listed = true): GameState {
   assert(m.inventory[0].listed === true, "eski kayıttaki araç ilanda başlar");
 }
 
+// ---- satış danışmanı ----
+function withAdvisor(mults: number[]): GameState {
+  const s = gallery(mults);
+  s.staff = [{ id: "d1", name: "Danışman", role: "danisman", weeklySalary: 25000, hiredDay: 1 }];
+  s.money = 20_000_000;
+  return s;
+}
+const advisorSold = (s: GameState) => s.log.filter((e) => e.day === s.day && e.text.includes("Danışmanınız"));
+function advisorWeekly(mult: number, reps: number): number {
+  let sales = 0;
+  for (let r = 0; r < reps; r++) {
+    let s = withAdvisor([mult, mult, mult, mult]);
+    for (let d = 0; d < 28; d++) {
+      s.marketModifiers = []; // fiyat oranı sabit kalsın (piyasa olayları değeri oynatmasın)
+      s = applyAction(s, { type: "END_DAY" });
+      sales += advisorSold(s).length;
+      // satılanın yerine aynı fiyatlı araç ilana konur
+      while (s.inventory.length < 4) s.inventory.push(owned(s, mult));
+    }
+  }
+  return sales / reps / 4;
+}
+{
+  const w = advisorWeekly(1.08, 20);
+  assert(w >= 1 && w <= 3, `danışman varsayılan fiyatta haftada 1-3 satar (${w.toFixed(2)})`);
+  assert(advisorWeekly(1.4, 10) === 0, "çok pahalı ilanı danışman satamaz");
+
+  let st = withAdvisor([1.0]);
+  st.inventory[0].legal = "haciz";
+  let legalSold = false;
+  for (let d = 0; d < 40; d++) {
+    st.inventory.forEach((o) => (o.legalDeadline = st.day + 99));
+    st = applyAction(st, { type: "END_DAY" });
+    if (advisorSold(st).length > 0) legalSold = true;
+  }
+  assert(!legalSold, "danışman hukuki sorunlu aracı satmaz");
+
+  const j = withAdvisor([1.0]);
+  const job = { id: "j1", carId: j.inventory[0].car.id, type: "clean", label: "Temizlik", cost: 1000, daysLeft: 99 } as GameState["jobs"][number];
+  let jt = j;
+  let jobSold = false;
+  for (let d = 0; d < 40; d++) {
+    jt.jobs = [clone(job)];
+    jt = applyAction(jt, { type: "END_DAY" });
+    if (advisorSold(jt).length > 0) jobSold = true;
+  }
+  assert(!jobSold, "atölyede işi süren aracı danışman satmaz");
+
+  // prim maliyete eklenir, kasa ilan fiyatı kadar artar, o araca bakan müşteri gider
+  let found: { before: GameState; after: GameState } | null = null;
+  for (let k = 0; k < 2000 && !found; k++) {
+    const before = withAdvisor([1.0]);
+    before.customers = [{ ...generateCustomer(before, before.inventory[0]), id: "x1", leavesDay: before.day + 5 }];
+    const after = applyAction(before, { type: "END_DAY" });
+    if (advisorSold(after).length > 0) found = { before, after };
+  }
+  assert(!!found, "danışman satış yapar");
+  if (found) {
+    const fo = found.before.inventory[0];
+    const entry = advisorSold(found.after)[0];
+    const fee = Math.round(fo.askingPrice * 0.02);
+    assert(entry.amount === fo.askingPrice - fee && entry.text.includes(fo.askingPrice.toLocaleString("tr-TR")), `danışman ilan fiyatından satar, prim nakitten düşer (${entry.amount} = ${fo.askingPrice} − ${fee})`);
+    assert(entry.text.includes("prim"), "kayıtta prim yazar");
+    const profitDelta = found.after.stats.totalProfit - found.before.stats.totalProfit;
+    assert(profitDelta === fo.askingPrice - (fo.totalSpent + fee), `kâr = ilan − (maliyet + prim) (${profitDelta})`);
+    assert(!found.after.customers.some((c) => c.carId === fo.car.id), "satılan araca bakan müşteri gider");
+  }
+}
+
 console.log(process.exitCode ? "\nBAŞARISIZ" : "\nTÜM TESTLER GEÇTİ");

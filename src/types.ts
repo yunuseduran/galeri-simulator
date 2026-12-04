@@ -386,7 +386,7 @@ export const STAFF_DEFS: Record<
     label: "Satış Danışmanı",
     emoji: "👨‍💼",
     weeklySalary: 25000,
-    desc: "Galeriye daha fazla müşteri gelir ve müşteriler biraz daha cömert pazarlık eder.",
+    desc: "Galeriye daha fazla müşteri gelir; ilandaki makul fiyatlı araçları kendisi ilan fiyatından satar (%2 prim).",
   },
   detayci: {
     label: "Detaycı (Temizlikçi)",

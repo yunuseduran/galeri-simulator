@@ -19,7 +19,7 @@ import { COSMETIC_LABELS, LEGAL_LABELS, PART_LABELS, STAFF_DEFS, isAvailable } f
 const PART_KEYS_FOR_DAMAGE: PartKey[] = ["fren", "suspansiyon", "lastik", "motor"];
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
 import { generateListing, LUXURY_UNLOCK_MONEY, randomPersonName } from "./carFactory";
-import { dailyCustomers } from "./customers";
+import { dailyCustomers, priceRatio } from "./customers";
 import { applyDailyEvents, weeklyExpense } from "./events";
 import { canTakeLoan, makeLoan, type LoanOffer } from "./bank";
 import { AUCTION_PERIOD, generateAuction } from "./auction";
@@ -313,6 +313,151 @@ const emptyState: GameState = {
 
 function log(s: GameState, e: Omit<LogEntry, "day">): void {
   s.log = [{ day: s.day, ...e }, ...s.log].slice(0, 200);
+}
+
+/** Danışman primi (satış fiyatının oranı) */
+export const DANISMAN_FEE = 0.02;
+/** Danışmanın bir ilanı günlük satma tabanı (fiyat çarpanıyla çarpılır; simülasyonla ayarlandı) */
+export const DANISMAN_BASE = 0.1;
+
+/** Danışmanın satış olasılığı çarpanı: fiyat oranı makulse 1, pahalılaştıkça düşer */
+export function danismanSaleChance(ratio: number): number {
+  if (ratio <= 1.1) return 1;
+  if (ratio <= 1.2) return 0.5;
+  if (ratio <= 1.35) return 0.15;
+  return 0;
+}
+
+/**
+ * Aracı satar: para, senet, istatistik, hukuki dava, itibar, XP ve başarımlar.
+ * Müşteri satışı ve danışman satışı aynı kuralları kullanır.
+ */
+function completeSale(
+  s: GameState,
+  oi: number,
+  price: number,
+  opts: { buyerName: string; buyerStyle?: Customer["style"]; senet?: 4 | 8 | 12; via: "musteri" | "danisman" }
+): void {
+  const o = s.inventory[oi];
+  const carId = o.car.id;
+  const label = `${o.car.year} ${o.car.brand} ${o.car.model}`;
+  const buyer = opts.buyerName;
+
+  // Danışman primi aracın maliyetine eklenir (kârdan düşer) ve nakit ödenir
+  const fee = opts.via === "danisman" ? Math.round(price * DANISMAN_FEE) : 0;
+  o.totalSpent += fee;
+
+  // Taksitli satış: peşinat bugün, kalanı haftalık senetlerle (vade farkıyla)
+  let cashNow = price;
+  let senetText = "";
+  if (opts.senet) {
+    const plan = senetPlan(price, opts.senet);
+    cashNow = plan.down;
+    const risk = Math.min(0.6, (SENET_RISK[opts.buyerStyle ?? "normal"] ?? 0.12) + (s.reputation < 40 ? 0.04 : 0));
+    s.notes.push({
+      id: uid("snt"),
+      buyerName: buyer,
+      carLabel: label,
+      total: plan.total,
+      remaining: plan.total,
+      installment: plan.installment,
+      count: opts.senet,
+      paidCount: 0,
+      intervalDays: 7,
+      nextDueDay: s.day + 7,
+      principalRatio: plan.rest / plan.total,
+      risk,
+      missed: 0,
+      status: "aktif",
+      takenDay: s.day,
+    });
+    senetText = ` Senetli: ${fmtMoney(plan.down)} peşin + ${opts.senet} × ${fmtMoney(plan.installment)} (haftalık).`;
+  }
+
+  s.money += cashNow - fee;
+  const profit = price - o.totalSpent;
+  s.stats.carsSold++;
+  s.stats.totalProfit += profit;
+  s.stats.bestFlip = Math.max(s.stats.bestFlip, profit);
+  s.inventory.splice(oi, 1);
+  // Bu araca bakan bütün müşteriler ayrılır
+  s.customers = s.customers.filter((x) => x.carId !== carId);
+  s.jobs = s.jobs.filter((j) => j.carId !== carId);
+
+  log(s, {
+    text:
+      opts.via === "danisman"
+        ? `👨‍💼 Danışmanınız ${label} aracını ilan fiyatından ${buyer} adlı müşteriye sattı: ${fmtMoney(price)} (prim ${fmtMoney(fee)}). Kâr: ${profit.toLocaleString("tr-TR")} ₺.`
+        : `💰 ${label}, ${buyer} adlı müşteriye satıldı! Kâr: ${profit.toLocaleString("tr-TR")} ₺.${senetText}`,
+    amount: cashNow - fee,
+    kind: "gelir",
+  });
+
+  // Hukuki sorunlu araç satıldıysa alıcı dava açar: yer varsa 1-3 gün sonra dosya, yoksa anında tazminat
+  if (o.legal && canOpenCase(s)) {
+    const base = Math.round((price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
+    s.cases.push(newCustomerCase(s, label, buyer, base, s.day + randInt(1, 3), Math.random, o.legal));
+    s.reputation = Math.max(0, s.reputation - 8);
+    log(s, {
+      text: `⚖️ ${buyer}, araçtaki ${LEGAL_LABELS[o.legal].toLowerCase()} sorununu öğrendi ve avukatına gitti. Birkaç gün içinde dava açması bekleniyor. İtibar -8`,
+      kind: "uyari",
+    });
+  } else if (o.legal) {
+    const penalty = Math.round((price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
+    s.money -= penalty;
+    s.reputation = Math.max(0, s.reputation - 8);
+    log(s, {
+      text: `⚖️ ${buyer}, araçtaki ${LEGAL_LABELS[o.legal].toLowerCase()} sorununu öğrenip dava açtı! Tazminat: ${fmtMoney(penalty)}. İtibar -8${hasLawyer(s) ? " (avukatınız cezayı yarıya indirdi)" : ""}`,
+      amount: -penalty,
+      kind: "uyari",
+    });
+  }
+
+  // İtibar etkisi — dürüst satış bol itibar kazandırır, gizli arıza nadiren ve hafif zarar verir
+  if (o.car.hiddenFaults.length > 0 && chance(0.25)) {
+    const hit = 1 + o.car.hiddenFaults.length;
+    s.reputation = Math.max(0, s.reputation - hit);
+    log(s, {
+      text: `😠 ${buyer} eve varamadan araç arıza yaptı! Sosyal medyada sizi kötüledi. İtibar -${hit}`,
+      kind: "uyari",
+    });
+  } else if (o.car.knownFaults.length === 0 && o.car.hiddenFaults.length === 0 && profit > 0) {
+    s.reputation = Math.min(100, s.reputation + 6);
+    log(s, { text: "🌟 Sorunsuz satış! İtibar +6", kind: "info" });
+  } else if (profit > 0) {
+    // Açıkça bilinen kusurlarına rağmen sorunsuz tamamlanan satış da güven kazandırır
+    s.reputation = Math.min(100, s.reputation + 3);
+    log(s, { text: "🙂 Memnun müşteri! İtibar +3", kind: "info" });
+  }
+  addXp(s, 60 + Math.max(0, Math.floor(profit / 10000)));
+  checkMilestones(s);
+}
+
+/** Danışman günde en çok bir ilanlı aracı ilan fiyatından satar */
+function advisorSale(s: GameState): void {
+  if (!s.staff.some((st) => st.role === "danisman")) return;
+  const candidates = s.inventory
+    .map((o, i) => ({ o, i }))
+    .filter(
+      ({ o }) =>
+        o.listed &&
+        !o.legal &&
+        isAvailable(o, s.day) &&
+        !hasCase(s, { carId: o.car.id }) &&
+        !s.jobs.some((j) => j.carId === o.car.id) &&
+        o.askingPrice > 0
+    );
+  for (let k = candidates.length - 1; k > 0; k--) {
+    const r = Math.floor(Math.random() * (k + 1));
+    [candidates[k], candidates[r]] = [candidates[r], candidates[k]];
+  }
+  for (const { o } of candidates) {
+    if (Math.random() < DANISMAN_BASE * danismanSaleChance(priceRatio(s, o))) {
+      const oi = s.inventory.findIndex((x) => x.car.id === o.car.id);
+      completeSale(s, oi, o.askingPrice, { buyerName: randomPersonName(), via: "danisman" });
+      return;
+    }
+  }
 }
 
 /** Aracı icra yoluyla envanterden çıkarır (maliyet zarar yazılır) */
@@ -639,90 +784,7 @@ function reducer(state: GameState, action: Action): GameState {
       if (hasCase(s, { carId: o.car.id })) return state; // davası süren araç satılamaz
       // müşteri ilan fiyatından fazla ödemez (fiyat sonradan düşürülmüş olabilir)
       const price = Math.min(action.price, o.askingPrice > 0 ? o.askingPrice : action.price);
-
-      // Taksitli satış: peşinat bugün, kalanı haftalık senetlerle (vade farkıyla)
-      let cashNow = price;
-      let senetText = "";
-      if (action.senet) {
-        const plan = senetPlan(price, action.senet.count);
-        cashNow = plan.down;
-        const risk = Math.min(0.6, (SENET_RISK[c.style] ?? 0.12) + (s.reputation < 40 ? 0.04 : 0));
-        s.notes.push({
-          id: uid("snt"),
-          buyerName: c.name,
-          carLabel: `${o.car.year} ${o.car.brand} ${o.car.model}`,
-          total: plan.total,
-          remaining: plan.total,
-          installment: plan.installment,
-          count: action.senet.count,
-          paidCount: 0,
-          intervalDays: 7,
-          nextDueDay: s.day + 7,
-          principalRatio: plan.rest / plan.total,
-          risk,
-          missed: 0,
-          status: "aktif",
-          takenDay: s.day,
-        });
-        senetText = ` Senetli: ${fmtMoney(plan.down)} peşin + ${action.senet.count} × ${fmtMoney(plan.installment)} (haftalık).`;
-      }
-
-      s.money += cashNow;
-      const profit = price - o.totalSpent;
-      s.stats.carsSold++;
-      s.stats.totalProfit += profit;
-      s.stats.bestFlip = Math.max(s.stats.bestFlip, profit);
-      s.inventory.splice(oi, 1);
-      s.customers = s.customers.filter((x) => x.id !== c.id);
-      // Aynı araca bakan diğer müşteriler ayrılır
-      s.customers = s.customers.filter((x) => x.carId !== c.carId);
-      s.jobs = s.jobs.filter((j) => j.carId !== c.carId);
-
-      log(s, {
-        text: `💰 ${o.car.year} ${o.car.brand} ${o.car.model}, ${c.name} adlı müşteriye satıldı! Kâr: ${profit.toLocaleString("tr-TR")} ₺.${senetText}`,
-        amount: cashNow,
-        kind: "gelir",
-      });
-
-      // Hukuki sorunlu araç satıldıysa alıcı dava açar: yer varsa 1-3 gün sonra dosya, yoksa anında tazminat
-      if (o.legal && canOpenCase(s)) {
-        const base = Math.round((price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
-        const label = `${o.car.year} ${o.car.brand} ${o.car.model}`;
-        s.cases.push(newCustomerCase(s, label, c.name, base, s.day + randInt(1, 3), Math.random, o.legal));
-        s.reputation = Math.max(0, s.reputation - 8);
-        log(s, {
-          text: `⚖️ ${c.name}, araçtaki ${LEGAL_LABELS[o.legal].toLowerCase()} sorununu öğrendi ve avukatına gitti. Birkaç gün içinde dava açması bekleniyor. İtibar -8`,
-          kind: "uyari",
-        });
-      } else if (o.legal) {
-        const penalty = Math.round((price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
-        s.money -= penalty;
-        s.reputation = Math.max(0, s.reputation - 8);
-        log(s, {
-          text: `⚖️ ${c.name}, araçtaki ${LEGAL_LABELS[o.legal].toLowerCase()} sorununu öğrenip dava açtı! Tazminat: ${fmtMoney(penalty)}. İtibar -8${hasLawyer(s) ? " (avukatınız cezayı yarıya indirdi)" : ""}`,
-          amount: -penalty,
-          kind: "uyari",
-        });
-      }
-
-      // İtibar etkisi — dürüst satış bol itibar kazandırır, gizli arıza nadiren ve hafif zarar verir
-      if (o.car.hiddenFaults.length > 0 && chance(0.25)) {
-        const hit = 1 + o.car.hiddenFaults.length;
-        s.reputation = Math.max(0, s.reputation - hit);
-        log(s, {
-          text: `😠 ${c.name} eve varamadan araç arıza yaptı! Sosyal medyada sizi kötüledi. İtibar -${hit}`,
-          kind: "uyari",
-        });
-      } else if (o.car.knownFaults.length === 0 && o.car.hiddenFaults.length === 0 && profit > 0) {
-        s.reputation = Math.min(100, s.reputation + 6);
-        log(s, { text: "🌟 Sorunsuz satış! İtibar +6", kind: "info" });
-      } else if (profit > 0) {
-        // Açıkça bilinen kusurlarına rağmen sorunsuz tamamlanan satış da güven kazandırır
-        s.reputation = Math.min(100, s.reputation + 3);
-        log(s, { text: "🙂 Memnun müşteri! İtibar +3", kind: "info" });
-      }
-      addXp(s, 60 + Math.max(0, Math.floor(profit / 10000)));
-      checkMilestones(s);
+      completeSale(s, oi, price, { buyerName: c.name, buyerStyle: c.style, senet: action.senet?.count, via: "musteri" });
       return s;
     }
 
@@ -1416,6 +1478,8 @@ function reducer(state: GameState, action: Action): GameState {
       s.customers = s.customers.filter(
         (c) => c.leavesDay > s.day && s.inventory.some((o) => o.car.id === c.carId)
       );
+      // Danışman: ilandaki makul fiyatlı bir aracı ilan fiyatından satar (müşteri gelişinden önce)
+      advisorSale(s);
       const fresh = dailyCustomers(s);
       s.customers.push(...fresh);
       if (fresh.length > 0) {
