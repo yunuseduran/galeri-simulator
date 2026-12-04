@@ -181,6 +181,7 @@ import { settlementAmount } from "../src/game/cases";
   // davalı araca müşteri gelmez
   const s = clone(bought);
   s.inventory[0].inTransitUntilDay = undefined;
+  s.inventory[0].listed = true;
   let n = 0;
   for (let i = 0; i < 30; i++) n += dailyCustomers(s).filter((c) => c.carId === carId).length;
   const ctrl = clone(s);

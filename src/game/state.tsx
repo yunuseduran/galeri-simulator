@@ -114,6 +114,7 @@ export type Action =
       drive?: { crashed: boolean; brokeDown: boolean; foundFaultIds: string[] };
     }
   | { type: "SET_ASKING"; carId: string; price: number }
+  | { type: "SET_LISTED"; carId: string; listed: boolean }
   | { type: "START_JOB"; carId: string; job: Omit<WorkshopJob, "id" | "carId"> }
   | {
       type: "CUSTOMER_DEAL";
@@ -508,6 +509,7 @@ function reducer(state: GameState, action: Action): GameState {
         totalSpent: total,
         askingPrice: roundMoney(carValue({ ...l.car, hiddenFaults: [] }, s.marketModifiers, s.day) * 1.08, 5000),
         inTransitUntilDay: !selfDrive && km > 250 ? s.day + 1 : undefined,
+        listed: false,
         legal: l.legal,
         legalDeadline: l.legal && !canOpenCase(s) ? s.day + 3 : undefined,
       };
@@ -593,6 +595,14 @@ function reducer(state: GameState, action: Action): GameState {
       return s;
     }
 
+    case "SET_LISTED": {
+      const s = clone(state);
+      const o = s.inventory.find((x) => x.car.id === action.carId);
+      if (!o || !!o.listed === action.listed) return state;
+      o.listed = action.listed;
+      return s;
+    }
+
     case "START_JOB": {
       const s = clone(state);
       const o = s.inventory.find((x) => x.car.id === action.carId);
@@ -627,12 +637,14 @@ function reducer(state: GameState, action: Action): GameState {
 
       if (o.rental && o.rental.untilDay > s.day) return state; // kiradaki araç satılamaz
       if (hasCase(s, { carId: o.car.id })) return state; // davası süren araç satılamaz
+      // müşteri ilan fiyatından fazla ödemez (fiyat sonradan düşürülmüş olabilir)
+      const price = Math.min(action.price, o.askingPrice > 0 ? o.askingPrice : action.price);
 
       // Taksitli satış: peşinat bugün, kalanı haftalık senetlerle (vade farkıyla)
-      let cashNow = action.price;
+      let cashNow = price;
       let senetText = "";
       if (action.senet) {
-        const plan = senetPlan(action.price, action.senet.count);
+        const plan = senetPlan(price, action.senet.count);
         cashNow = plan.down;
         const risk = Math.min(0.6, (SENET_RISK[c.style] ?? 0.12) + (s.reputation < 40 ? 0.04 : 0));
         s.notes.push({
@@ -656,7 +668,7 @@ function reducer(state: GameState, action: Action): GameState {
       }
 
       s.money += cashNow;
-      const profit = action.price - o.totalSpent;
+      const profit = price - o.totalSpent;
       s.stats.carsSold++;
       s.stats.totalProfit += profit;
       s.stats.bestFlip = Math.max(s.stats.bestFlip, profit);
@@ -674,7 +686,7 @@ function reducer(state: GameState, action: Action): GameState {
 
       // Hukuki sorunlu araç satıldıysa alıcı dava açar: yer varsa 1-3 gün sonra dosya, yoksa anında tazminat
       if (o.legal && canOpenCase(s)) {
-        const base = Math.round((action.price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
+        const base = Math.round((price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
         const label = `${o.car.year} ${o.car.brand} ${o.car.model}`;
         s.cases.push(newCustomerCase(s, label, c.name, base, s.day + randInt(1, 3), Math.random, o.legal));
         s.reputation = Math.max(0, s.reputation - 8);
@@ -683,7 +695,7 @@ function reducer(state: GameState, action: Action): GameState {
           kind: "uyari",
         });
       } else if (o.legal) {
-        const penalty = Math.round((action.price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
+        const penalty = Math.round((price * (hasLawyer(s) ? 0.12 : 0.25)) / 1000) * 1000;
         s.money -= penalty;
         s.reputation = Math.max(0, s.reputation - 8);
         log(s, {
@@ -1141,6 +1153,7 @@ function reducer(state: GameState, action: Action): GameState {
       s.money -= total;
       s.hour = Math.min(24, s.hour + 1);
       s.inventory.push({
+        listed: false,
         car,
         boughtPrice: action.price,
         boughtDay: s.day,
@@ -1493,6 +1506,7 @@ export function migrateSave(parsed: GameState): GameState | null {
       parsed.facilities = { showroom, atolye: 1 };
     }
     parsed.notes = parsed.notes ?? [];
+    for (const o of parsed.inventory) if (o.listed === undefined) o.listed = true; // eski kayıt: araçlar ilanda başlar
     // Eski kayıt (dava dosyası öncesi): süresi işleyen hukuki araçlar ve geciken senetler yer oldukça dosyaya dönüşür.
     // Yalnız bir kez: yeni kayıtlarda kısa yoldaki kalemler yeniden yüklemede değişmez.
     const legacyCases = parsed.cases === undefined;

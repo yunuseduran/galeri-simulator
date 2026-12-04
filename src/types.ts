@@ -305,6 +305,8 @@ export interface OwnedCar {
   boughtDay: number;
   totalSpent: number; // alış + tamir + masraflar
   askingPrice: number; // vitrindeki satış fiyatı
+  /** İlanda mı: müşteri yalnız ilandaki araca gelir, danışman yalnız ilandakini satar */
+  listed?: boolean;
   inTransitUntilDay?: number; // nakliye ile geliyorsa
   /** Çözülmemiş hukuki sorun ve icra tebligatının son günü */
   legal?: LegalIssue;

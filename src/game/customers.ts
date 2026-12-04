@@ -7,6 +7,21 @@ import { perceivedValue } from "./valuation";
 import { chance, pick, rand, randInt, roundMoney, uid } from "./rng";
 import { cafeGenerosityBonus, cafePatienceBonus } from "./facilities";
 
+/** İlan fiyatı / algılanan değer */
+export function priceRatio(state: GameState, o: OwnedCar): number {
+  const pv = perceivedValue(o.car, state.marketModifiers, state.day);
+  return pv > 0 ? o.askingPrice / pv : 1;
+}
+
+/** Fiyata göre müşterinin bu ilana gelme ağırlığı (varsayılan +%8 fiyat 1,0 bandında) */
+export function arrivalWeight(ratio: number): number {
+  if (ratio <= 0.95) return 1.3;
+  if (ratio <= 1.1) return 1.0;
+  if (ratio <= 1.2) return 0.6;
+  if (ratio <= 1.35) return 0.25;
+  return 0.05;
+}
+
 export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
   const styles: CustomerStyle[] = ["normal", "normal", "siki", "siki", "acele", "titiz"];
   const style = pick(styles);
@@ -34,8 +49,17 @@ export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
   if (state.level >= 8) maxMult += 0.03; // kariyer ayrıcalığı: ikna kabiliyeti
   maxMult += cafeGenerosityBonus(state); // kafeterya: çay içen müşteri cömert olur
 
-  const maxPay = roundMoney(pv * maxMult, 1000);
-  const openingOffer = roundMoney(maxPay * rand(0.78, 0.9), 1000);
+  let maxPay = roundMoney(pv * maxMult, 1000);
+  let openingOffer = roundMoney(maxPay * rand(0.78, 0.9), 1000);
+  // Müşteri ilan fiyatından fazlasını ödemez; ucuz ilanda fırsatı kaçırmamak için ilan fiyatını öder
+  const ask = owned.askingPrice;
+  if (ask > 0 && ask < pv) {
+    maxPay = ask;
+    openingOffer = Math.round(ask * rand(0.9, 0.97));
+  } else if (ask > 0) {
+    maxPay = Math.min(maxPay, ask);
+    openingOffer = Math.min(openingOffer, Math.floor(ask * 0.97), maxPay);
+  }
 
   return {
     id: uid("cus"),
@@ -55,23 +79,34 @@ export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
 /** Gün başında galeriye gelecek müşterileri üretir */
 export function dailyCustomers(state: GameState): Customer[] {
   const sellable = state.inventory.filter(
-    (o) => isAvailable(o, state.day) && !hasCase(state, { carId: o.car.id }) // davası süren araç satılamaz
+    (o) => o.listed && isAvailable(o, state.day) && !hasCase(state, { carId: o.car.id }) // ilanda olmayan ve davalı araç satılamaz
   );
   if (sellable.length === 0) return [];
+  const weights = sellable.map((o) => arrivalWeight(priceRatio(state, o)));
+  const totalW = weights.reduce((a, b) => a + b, 0);
+  const pickWeighted = (): OwnedCar => {
+    let r = Math.random() * totalW;
+    for (let i = 0; i < sellable.length; i++) {
+      r -= weights[i];
+      if (r <= 0) return sellable[i];
+    }
+    return sellable[sellable.length - 1];
+  };
 
   const diffMult =
     state.difficulty === "kolay" ? 1.3 : state.difficulty === "zor" ? 0.7 : 1;
   const repMult = 0.7 + state.reputation / 80;
   const staffMult = state.staff.some((st) => st.role === "danisman") ? 1.4 : 1;
   const fameMult = state.level >= 12 ? 1.25 : 1; // kariyer ayrıcalığı: ünlü galeri
-  const base = Math.min(4, sellable.length) * 0.8 * diffMult * repMult * staffMult * fameMult;
+  // İlandaki araçların fiyat ağırlığı toplamı (en çok 4 araç kadar)
+  const base = Math.min(4, totalW) * 0.8 * diffMult * repMult * staffMult * fameMult;
 
   const out: Customer[] = [];
   let n = Math.floor(base);
   if (chance(base - n)) n++;
   n = Math.min(5, n);
   for (let i = 0; i < n; i++) {
-    out.push(generateCustomer(state, pick(sellable)));
+    out.push(generateCustomer(state, pickWeighted()));
   }
   return out;
 }
