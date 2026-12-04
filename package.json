@@ -13,7 +13,7 @@
     "test": "npm run test:luxury && npm run test:nego &&npm run test:legal && npm run test:exchange && npm run test:buy-sur && npm run test:hub",
     "test:exchange": "esbuild scripts/test-exchange.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-exchange.cjs && node scripts/.test-exchange.cjs",
     "test:legal": "esbuild scripts/test-legal-senet.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-legal.cjs && node scripts/.test-legal.cjs",
-    "test:hub": "esbuild scripts/test-hub.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-hub.cjs && node scripts/.test-hub.cjs",
+    "test:hub": "esbuild scripts/test-hub.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-hub.cjs --log-override:empty-import-meta=silent && node scripts/.test-hub.cjs",
     "test:buy-sur": "esbuild scripts/test-buy-sur.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-buy-sur.cjs && node scripts/.test-buy-sur.cjs"
   },
   "dependencies": {

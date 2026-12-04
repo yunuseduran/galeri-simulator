@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { FacilityKey } from "../game/facilities";
@@ -10,6 +10,7 @@ import { cameraPreset } from "./hub3d/camera";
 import { createEnvironment, markShadows } from "./hub3d/environment";
 import { attachInput } from "./hub3d/input";
 import type { Clickable, FlyTarget, PanelKey } from "./hub3d/layout";
+import { loadModels, type ModelLibrary } from "./hub3d/models";
 import { createQualityGovernor, shouldRender, type Quality } from "./hub3d/render-policy";
 
 // 3D oyun dünyası: galeri kompleksi, sürükleyerek döndürülür, binalara tıklanır.
@@ -35,6 +36,7 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
   gameRef.current = state;
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;
+  const [loading, setLoading] = useState(true);
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
   const flyRef = useRef<(t: FlyTarget) => void>(() => {});
@@ -129,6 +131,18 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
       onOpenRef.current(hit.panel, hit.facility);
     });
 
+    // modeller gelince basit şekillerin yerini alır
+    let disposed = false;
+    let models: ModelLibrary | null = null;
+    void loadModels().then((lib) => {
+      if (disposed) return lib.dispose();
+      models = lib;
+      facilities.setModels(lib);
+      actors.setModels(lib);
+      setLoading(false);
+      renderer.render(scene, camera);
+    });
+
     // ---- döngü ----
     const clock = new THREE.Clock();
     let statMs = 16;
@@ -195,6 +209,8 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
 
     return () => {
       renderer.setAnimationLoop(null);
+      disposed = true;
+      models?.dispose();
       detachInput();
       document.removeEventListener("visibilitychange", onVisibility);
       controls.dispose();
@@ -210,10 +226,13 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
   }, []);
 
   return (
-    <div
-      ref={containerRef}
-      className="hub3d"
-      aria-label="3D galeri dünyası — binalara tıklayın, sürükleyerek döndürün"
-    />
+    <>
+      <div
+        ref={containerRef}
+        className="hub3d"
+        aria-label="3D galeri dünyası — binalara tıklayın, sürükleyerek döndürün"
+      />
+      {loading && <div className="hub-loading">Şehir yükleniyor…</div>}
+    </>
   );
 });

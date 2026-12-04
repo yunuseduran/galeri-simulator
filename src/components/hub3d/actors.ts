@@ -4,7 +4,8 @@ import type { GameState } from "../../types";
 import { markShadows } from "./environment";
 import { makeCar, makePerson } from "./fallbacks";
 import { makeLabelSprite } from "./labels";
-import { CAR_COLORS, LOTS, type Clickable } from "./layout";
+import type { ModelLibrary } from "./models";
+import { LOTS, type Clickable } from "./layout";
 
 /** Hareketli her şey: trafik, yayalar, kıvılcım, köpük, bulut, pompa müşterisi */
 export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
@@ -12,7 +13,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
   const roadCars: { g: THREE.Group; speed: number; dir: 1 | -1 }[] = [];
   for (let i = 0; i < 6; i++) {
     const dir = (i % 2 === 0 ? 1 : -1) as 1 | -1;
-    const g = makeCar(CAR_COLORS[i % CAR_COLORS.length]);
+    const g = new THREE.Group().add(makeCar(null, i));
     g.position.set(-30 + i * 12, 0, dir === 1 ? 13 : 11);
     g.rotation.y = dir === 1 ? 0 : Math.PI;
     roadCars.push({ g, speed: 5 + Math.random() * 5, dir });
@@ -22,7 +23,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
 
   const walkers: { g: THREE.Group; x: number; target: number }[] = [];
   for (let i = 0; i < 3; i++) {
-    const g = makePerson([0xd85a30, 0x3e6ec0, 0x1d9e75][i]);
+    const g = new THREE.Group().add(makePerson(null, i));
     g.position.set(-14 + i * 4, 0, 8.3);
     g.visible = false;
     markShadows(g);
@@ -80,7 +81,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
   }
 
   // pompa müşterisi
-  const pompaCar = makeCar(0x3e6ec0);
+  const pompaCar = new THREE.Group().add(makeCar(null, 1));
   markShadows(pompaCar);
   pompaCar.visible = false;
   scene.add(pompaCar);
@@ -91,7 +92,29 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
   scene.add(moneySprite);
   let moneyT = 0;
 
+  /** yürüme animasyonu olan modeller için */
+  const mixers: (THREE.AnimationMixer | null)[] = walkers.map(() => null);
+
+  function replace(holder: THREE.Group, model: THREE.Group) {
+    markShadows(model);
+    holder.clear();
+    holder.add(model);
+  }
+
   return {
+    setModels(lib: ModelLibrary) {
+      roadCars.forEach((c, i) => replace(c.g, makeCar(lib, i)));
+      replace(pompaCar, makeCar(lib, 1));
+      walkers.forEach((w, i) => {
+        const person = makePerson(lib, i);
+        replace(w.g, person);
+        const walk = (person.userData.clips as THREE.AnimationClip[] | undefined)?.find((c) => c.name === "walk");
+        if (!walk) return;
+        const mixer = new THREE.AnimationMixer(person);
+        mixer.clipAction(walk).play();
+        mixers[i] = mixer;
+      });
+    },
     update(g: GameState, dt: number, t: number) {
       // trafik
       for (const c of roadCars) {
@@ -109,8 +132,10 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
         w.x += dir * 0.9 * dt;
         if (Math.abs(w.x - w.target) < 0.2) w.target = -16 + Math.random() * 14;
         w.g.position.x = w.x;
-        w.g.position.y = Math.abs(Math.sin(t * 6 + i)) * 0.05;
-        w.g.rotation.z = Math.sin(t * 8 + i * 2) * 0.08; // yürüme salınımı
+        const mixer = mixers[i];
+        if (mixer) mixer.update(dt);
+        w.g.position.y = mixer ? 0 : Math.abs(Math.sin(t * 6 + i)) * 0.05;
+        w.g.rotation.z = mixer ? 0 : Math.sin(t * 8 + i * 2) * 0.08; // basit şekilde yürüme salınımı
         w.g.rotation.y = dir > 0 ? 0 : Math.PI;
       });
 

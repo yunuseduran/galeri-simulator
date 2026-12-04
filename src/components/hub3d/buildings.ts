@@ -4,10 +4,12 @@ import type { GameState } from "../../types";
 import { makeCar } from "./fallbacks";
 import { markShadows } from "./environment";
 import { makeLabelSprite } from "./labels";
-import { CAR_COLORS, FACILITY_COLORS, FACILITY_NAMES, FACILITY_PANEL, LOTS, type Clickable } from "./layout";
+import type { ModelLibrary } from "./models";
+import { FACILITY_COLORS, FACILITY_NAMES, FACILITY_PANEL, LOTS, type Clickable } from "./layout";
 
 /** Tesis binaları: seviyeye göre kurulur, seviye değişince inşaat animasyonuyla yenilenir */
 export function createFacilities(scene: THREE.Scene, getState: () => GameState, clickables: Clickable[]) {
+  let lib: ModelLibrary | null = null;
   const windowMats: THREE.MeshLambertMaterial[] = [];
   const buildingGroups = new Map<FacilityKey, THREE.Group>();
   const lastLevels = new Map<FacilityKey, number>();
@@ -17,14 +19,9 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
 
   function buildFacility(key: FacilityKey, animate = false) {
     const old = buildingGroups.get(key);
-    if (old) {
-      scene.remove(old);
-      clickables.splice(
-        0,
-        clickables.length,
-        ...clickables.filter((c) => c.obj !== old)
-      );
-    }
+    // tıklama önceliği listedeki sıraya bağlı: yeni bina eskisinin yerine girer
+    const slot = old ? clickables.findIndex((c) => c.obj === old) : -1;
+    if (old) scene.remove(old);
     const [x, z, w, d] = LOTS[key];
     const level = facilityLevel(getState(), key);
     const color = FACILITY_COLORS[key];
@@ -67,7 +64,7 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
       }
       const extra = Math.max(0, getState().inventory.length - 4);
       for (let i = 0; i < Math.min(extra, level); i++) {
-        const car = makeCar(CAR_COLORS[(i + 3) % CAR_COLORS.length]);
+        const car = makeCar(lib, i + 3);
         car.scale.setScalar(0.85);
         car.position.set(-w / 2 + 1.4 + i * 2.4, 0.04, 0);
         car.rotation.y = Math.PI / 2;
@@ -109,7 +106,7 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
         // vitrindeki gerçek araçlar
         const count = Math.min(3, getState().inventory.length);
         for (let i = 0; i < count; i++) {
-          const car = makeCar(CAR_COLORS[i % CAR_COLORS.length]);
+          const car = makeCar(lib, i);
           car.scale.setScalar(0.8);
           car.position.set(-w / 2 + 1.8 + i * 2.6, 0.05, d / 2 + 0.9);
           g.add(car);
@@ -149,10 +146,9 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
     scene.add(g);
     buildingGroups.set(key, g);
     lastLevels.set(key, level);
-    clickables.push({
-      obj: g,
-      hit: { panel: FACILITY_PANEL[key], facility: key, label: FACILITY_NAMES[key] },
-    });
+    const entry = { obj: g, hit: { panel: FACILITY_PANEL[key], facility: key, label: FACILITY_NAMES[key] } };
+    if (slot >= 0) clickables[slot] = entry;
+    else clickables.push(entry);
 
     if (animate && level > 0) {
       g.scale.y = 0.05;
@@ -167,6 +163,10 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
 
   return {
     windowMats,
+    setModels(models: ModelLibrary) {
+      lib = models;
+      (Object.keys(LOTS) as FacilityKey[]).forEach((k) => buildFacility(k));
+    },
     update(dt: number) {
       const g = getState();
       // seviye değiştiyse binayı inşaat animasyonuyla yeniden kur

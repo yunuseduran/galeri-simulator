@@ -4,6 +4,8 @@ import * as path from "node:path";
 import * as THREE from "three";
 import { cameraPreset } from "../src/components/hub3d/camera";
 import { createQualityGovernor, shouldRender } from "../src/components/hub3d/render-policy";
+import { makeCar, makePerson } from "../src/components/hub3d/fallbacks";
+import { fitModel, loadModels, MODEL_FILES } from "../src/components/hub3d/models";
 import { createLighting, markShadows } from "../src/components/hub3d/environment";
 
 function assert(cond: unknown, msg: string): void {
@@ -123,3 +125,32 @@ if (fs.existsSync(path.join(MODELS, "LICENSES.md"))) {
   }
   assert(glbs.length > 0 && broken.length === 0, `${glbs.length} GLB geçerli, dış dosyaları yerinde ${broken.join(", ")}`);
 }
+
+// ---- model yükleyici ----
+const missing = Object.values(MODEL_FILES).filter((f) => !fs.existsSync(path.join(MODELS, f)));
+assert(missing.length === 0, `listedeki her model diskte ${missing.join(", ")}`);
+const box = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4), new THREE.MeshLambertMaterial());
+box.position.set(3, 5, -2);
+const fitted = new THREE.Box3().setFromObject(fitModel(box, { length: 1.9 }));
+const size = fitted.getSize(new THREE.Vector3());
+const mid = fitted.getCenter(new THREE.Vector3());
+assert(Math.abs(size.x - 1.9) < 1e-6 && size.x > size.z, "uzun eksen x, uzunluk 1.9");
+assert(Math.abs(fitted.min.y) < 1e-6 && Math.abs(mid.x) < 1e-6 && Math.abs(mid.z) < 1e-6, "taban yerde, merkezde");
+const tallBox = new THREE.Box3().setFromObject(fitModel(new THREE.Mesh(new THREE.BoxGeometry(1, 4, 2)), { height: 1 }));
+assert(Math.abs(tallBox.getSize(new THREE.Vector3()).y - 1) < 1e-6, "boy verilince yükseklik 1");
+assert(makeCar(null, 0).children.length > 0 && makePerson(null, 1).children.length > 0, "model yokken basit şekil");
+
+async function loaderTests() {
+  const warn = console.warn;
+  console.warn = () => {}; // beklenen "yüklenemedi" uyarıları
+  const broken = await loadModels(() => Promise.reject(new Error("yok")));
+  assert(broken.clone("car-sedan") === null, "hiçbir model yüklenmezse yükleyici yine çözülür");
+  const partial = await loadModels((url) =>
+    url.includes("sedan.glb") ? Promise.reject(new Error("bozuk")) : Promise.resolve(new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 2))))
+  );
+  assert(partial.clone("car-sedan") === null && partial.clone("car-suv") !== null, "tek bozuk model yalnızca kendini düşürür");
+  assert(makeCar(partial, 0).children.length > 0, "bozuk modelin yerine basit şekil");
+  partial.dispose();
+  console.warn = warn;
+}
+void loaderTests();

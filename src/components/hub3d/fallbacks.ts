@@ -1,8 +1,29 @@
 import * as THREE from "three";
+import { CAR_COLORS } from "./layout";
+import { fitModel, type ModelKey, type ModelLibrary } from "./models";
 
-// Basit şekil araba ve insan
+// Araba ve insan: hazır model, yüklenemediyse basit şekil
 
-export function makeCar(color: number): THREE.Group {
+const CARS: ModelKey[] = ["car-sedan", "car-suv", "car-hatchback", "car-sport", "car-taxi", "car-van", "car-luxury", "car-delivery"];
+const PEOPLE: ModelKey[] = ["person-1", "person-2", "person-3"];
+const SHIRTS = [0xd85a30, 0x3e6ec0, 0x1d9e75];
+
+export function makeCar(lib: ModelLibrary | null, index: number): THREE.Group {
+  const model = lib?.clone(CARS[index % CARS.length]);
+  return model ? fitModel(model, { length: 1.9 }) : boxCar(CAR_COLORS[index % CAR_COLORS.length]);
+}
+
+export function makePerson(lib: ModelLibrary | null, index: number): THREE.Group {
+  const model = lib?.clone(PEOPLE[index % PEOPLE.length]);
+  if (!model) return boxPerson(SHIRTS[index % SHIRTS.length]);
+  const fitted = fitModel(model, { height: 1 });
+  const facing = new THREE.Group().add(fitted);
+  fitted.rotation.y = Math.PI / 2; // model +z'ye bakar, oyun +x'i ileri sayar
+  facing.userData.clips = model.children[0]?.userData.clips;
+  return facing;
+}
+
+function boxCar(color: number): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(1.9, 0.45, 0.85),
@@ -32,7 +53,7 @@ export function makeCar(color: number): THREE.Group {
   return g;
 }
 
-export function makePerson(color: number): THREE.Group {
+function boxPerson(color: number): THREE.Group {
   const g = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.2, 0.7, 8),
