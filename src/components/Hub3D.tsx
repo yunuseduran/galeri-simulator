@@ -10,6 +10,7 @@ import { cameraPreset } from "./hub3d/camera";
 import { createEnvironment } from "./hub3d/environment";
 import { attachInput } from "./hub3d/input";
 import type { Clickable, FlyTarget, PanelKey } from "./hub3d/layout";
+import { createQualityGovernor, shouldRender, type Quality } from "./hub3d/render-policy";
 
 // 3D oyun dünyası: galeri kompleksi, sürükleyerek döndürülür, binalara tıklanır.
 // Oyun durumuna canlı bağlıdır: seviyeler bina boyutunu, saat gökyüzünü,
@@ -21,14 +22,21 @@ export interface Hub3DHandle {
   flyTo: (target: FlyTarget) => void;
 }
 
-export const Hub3D = forwardRef<Hub3DHandle, { onOpen: (panel: PanelKey, facility?: FacilityKey) => void }>(
-  function Hub3D({ onOpen }, ref) {
+interface Hub3DProps {
+  onOpen: (panel: PanelKey, facility?: FacilityKey) => void;
+  /** Üstte bir ekran açık: kamera uçuşu bitince çizim durur */
+  paused: boolean;
+}
+
+export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen, paused }, ref) {
   const { state } = useGame();
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef(state);
   gameRef.current = state;
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const flyRef = useRef<(t: FlyTarget) => void>(() => {});
 
   useImperativeHandle(ref, () => ({ flyTo: (t) => flyRef.current(t) }), []);
@@ -87,7 +95,11 @@ export const Hub3D = forwardRef<Hub3DHandle, { onOpen: (panel: PanelKey, facilit
       camera.updateProjectionMatrix();
     }
     resize();
-    const ro = new ResizeObserver(resize);
+    // boyut değişince tuval silinir; çizim durmuş olsa da bir kare çiz
+    const ro = new ResizeObserver(() => {
+      resize();
+      renderer.render(scene, camera);
+    });
     ro.observe(container);
 
     const environment = createEnvironment(scene);
@@ -103,12 +115,32 @@ export const Hub3D = forwardRef<Hub3DHandle, { onOpen: (panel: PanelKey, facilit
     // ---- döngü ----
     const clock = new THREE.Clock();
     let statMs = 16;
+    const governor = createQualityGovernor();
+    let quality: Quality = 0;
+
+    function applyQuality(q: Quality) {
+      quality = q;
+      renderer.shadowMap.enabled = q === 0;
+      renderer.setPixelRatio(q === 2 ? 1 : Math.min(2, window.devicePixelRatio));
+      scene.traverse((o) => {
+        const material = (o as THREE.Mesh).material;
+        for (const m of Array.isArray(material) ? material : material ? [material] : []) m.needsUpdate = true;
+      });
+      resize();
+    }
+
+    const onVisibility = () => governor.reset();
+    document.addEventListener("visibilitychange", onVisibility);
 
     renderer.setAnimationLoop(() => {
       const raw = clock.getDelta();
       const dt = Math.min(0.05, raw);
       const t = clock.elapsedTime;
       const g = gameRef.current;
+      // saat her karede tüketilir: durup devam edince sahne sıçramaz
+      if (!shouldRender({ panelOpen: pausedRef.current, flying: tween !== null, hidden: document.hidden })) return;
+      const nextQuality = governor.sample(raw * 1000);
+      if (nextQuality !== quality) applyQuality(nextQuality);
 
       facilities.update(dt);
       environment.update(g.hour, dt, facilities.windowMats);
@@ -139,13 +171,14 @@ export const Hub3D = forwardRef<Hub3DHandle, { onOpen: (panel: PanelKey, facilit
         calls: renderer.info.render.calls,
         triangles: renderer.info.render.triangles,
         avgMs: Math.round(statMs * 10) / 10,
-        quality: 0,
+        quality,
       };
     });
 
     return () => {
       renderer.setAnimationLoop(null);
       detachInput();
+      document.removeEventListener("visibilitychange", onVisibility);
       controls.dispose();
       ro.disconnect();
       renderer.dispose();
@@ -165,5 +198,4 @@ export const Hub3D = forwardRef<Hub3DHandle, { onOpen: (panel: PanelKey, facilit
       aria-label="3D galeri dünyası — binalara tıklayın, sürükleyerek döndürün"
     />
   );
-  }
-);
+});

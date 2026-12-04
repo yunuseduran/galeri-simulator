@@ -234,7 +234,7 @@ export default function App() {
     <div className="game-root">
       {/* 3D dünya tam ekran */}
       <div className="hub-full">
-        <Hub3D ref={hubRef} onOpen={openPanel} />
+        <Hub3D ref={hubRef} onOpen={openPanel} paused={panel !== null} />
       </div>
 
       {/* Üst HUD: kasa, gün, itibar... sahnenin içinde */}

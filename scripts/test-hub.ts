@@ -1,6 +1,7 @@
 /** 3D şehir saf fonksiyon testleri. Çalıştırma: npm run test:hub */
 import * as THREE from "three";
 import { cameraPreset } from "../src/components/hub3d/camera";
+import { createQualityGovernor, shouldRender } from "../src/components/hub3d/render-policy";
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) {
@@ -25,3 +26,22 @@ assert(
   Math.abs(tall.pos.distanceTo(tall.tgt) / lot.pos.distanceTo(lot.tgt) - 2) < 1e-6,
   "dikey ekranda 2 kat uzak"
 );
+
+// ---- çizim durdurma ve kalite ----
+assert(shouldRender({ panelOpen: false, flying: false, hidden: false }), "açık sahne çizilir");
+assert(!shouldRender({ panelOpen: true, flying: false, hidden: false }), "panel açıkken durur");
+assert(shouldRender({ panelOpen: true, flying: true, hidden: false }), "uçuş bitene kadar sürer");
+assert(!shouldRender({ panelOpen: false, flying: true, hidden: true }), "gizli sekmede durur");
+const g = createQualityGovernor();
+const run = (ms: number, n: number) => {
+  let q = g.sample(ms);
+  for (let i = 1; i < n; i++) q = g.sample(ms);
+  return q;
+};
+assert(run(16, 600) === 0, "hızlı cihazda kalite düşmez");
+assert(run(50, 120) === 1, "yavaşsa bir kademe düşer");
+assert(run(50, 120) === 2, "sonra ikinci kademe");
+assert(run(16, 600) === 2, "geri çıkmaz");
+const h = createQualityGovernor();
+for (let i = 0; i < 500; i++) h.sample(1000);
+assert(h.sample(16) === 0, "arka plandan dönüş kaliteyi düşürmez");
