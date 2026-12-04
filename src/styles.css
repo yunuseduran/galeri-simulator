@@ -1330,7 +1330,7 @@ select:focus {
   }
   .screen-overlay {
     padding: 4px;
-    padding-top: 60px;
+    padding-top: calc(max(6px, env(safe-area-inset-top)) + 54px);
     align-items: stretch;
   }
   .screen-card {
@@ -1420,7 +1420,7 @@ select:focus {
 }
 
 /* ---- Dar ekran (telefon) düzeni ---- */
-@media (max-width: 640px), (max-height: 500px) {
+@media (max-width: 640px) {
   .app {
     padding-top: 8px;
   }
@@ -1568,8 +1568,8 @@ table.city-table th {
   grid-template-columns: repeat(5, 1fr);
   gap: 6px;
 }
-.nudges button {
-  min-height: 38px;
+.nudges .nudge-row button {
+  min-height: 44px;
   padding: 6px 0;
   font-size: 13px;
   font-weight: 700;
@@ -1597,11 +1597,36 @@ table.city-table th {
   position: absolute;
   inset: 0;
 }
-.drive-top {
+.drive-head {
   position: absolute;
   top: max(6px, env(safe-area-inset-top));
   left: max(8px, env(safe-area-inset-left));
   right: max(8px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+.drive-head > * {
+  pointer-events: auto;
+}
+.drive-banners {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.drive-banner {
+  max-width: 90%;
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(12, 16, 26, 0.85);
+  font-size: 13.5px;
+  text-align: center;
+}
+.drive-banners:empty {
+  display: none;
+}
+.drive-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1629,10 +1654,11 @@ table.city-table th {
   height: 100%;
   background: var(--accent);
 }
+.drive-head > .drive-notes {
+  pointer-events: none;
+}
 .drive-notes {
-  position: absolute;
-  top: calc(max(6px, env(safe-area-inset-top)) + 54px);
-  right: max(8px, env(safe-area-inset-right));
+  align-self: flex-end;
   width: min(300px, 70vw);
   display: grid;
   gap: 6px;
@@ -1723,20 +1749,22 @@ table.city-table th {
   color: #1a1205;
 }
 /* dar ekranda yön tuşları pedalların üstüne çıkar */
+.steer-pair {
+  display: flex;
+  gap: 10px;
+}
 @media (max-width: 420px) {
-  .drive-pedals .pedal-side {
-    flex-direction: column;
-  }
   .drive-pedals .pedal-side:first-child {
     flex-direction: column-reverse;
+    align-items: flex-start;
   }
 }
 
 /* ---- Yatay telefon ---- */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
   .screen-overlay {
     padding: 4px 6px;
-    padding-top: 58px;
+    padding-top: calc(max(6px, env(safe-area-inset-top)) + 52px);
     padding-bottom: 54px;
     align-items: stretch;
   }
@@ -1766,7 +1794,7 @@ table.city-table th {
     padding-top: 8px;
   }
   .modal {
-    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
     overflow-y: auto;
   }
   /* pazarlık: solda sohbet, sağda fiyat ve tuşlar */

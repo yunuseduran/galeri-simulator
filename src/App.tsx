@@ -111,6 +111,7 @@ export default function App() {
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (document.querySelector(".modal-overlay")) return; // modalı kendi tuşu kapatır
+      if (document.querySelector(".drive-full")) return; // sürüş yarıda kesilmesin (teslimat ve kaza cezası kaybolurdu)
       if (panelRef.current) {
         setPanel(null);
         hubRef.current?.flyTo("overview");

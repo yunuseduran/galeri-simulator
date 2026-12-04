@@ -120,8 +120,13 @@ export function TestDrive3D({
   const [needsTap, setNeedsTap] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [portraitTip, setPortraitTip] = useState(() => window.innerHeight > window.innerWidth);
+  const tipShownRef = useRef(portraitTip); // ipucu varken eğim sayılmaz: oyuncu telefonu çeviriyor olabilir
+  tipShownRef.current = portraitTip;
 
+  /** Oyuncunun kendi seçimi: kaydedilir. Yedek geçişler yalnızca bu sürüş için `setSteerMode`. */
   function chooseSteer(mode: SteerMode) {
+    keys.current.left = false; // tuş kalkarken basılı kalmasın
+    keys.current.right = false;
     setSteerMode(mode);
     try {
       localStorage.setItem(STEER_KEY, mode);
@@ -129,6 +134,13 @@ export function TestDrive3D({
       /* depolama kapalı olabilir */
     }
   }
+
+  // uyarılar yolu kapatmasın
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 3000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
 
   // dikey ekranda kısa ipucu
   useEffect(() => {
@@ -143,29 +155,41 @@ export function TestDrive3D({
     if (steerMode !== "tilt") return;
     const Orientation = window.DeviceOrientationEvent as unknown as OrientationPermission | undefined;
     if (!Orientation) {
-      chooseSteer("keys");
+      setSteerMode("keys");
       setNotice("Eğim sensörü yok, tuşlara geçildi.");
       return;
     }
     let neutral: number | null = null;
     let gotData = false;
     let timer = 0;
+    // el yerine otursun: açılışta ve ekran dönünce kısa süre direksiyon düz, sonra birkaç okumanın ortalaması "düz" olur
+    const SETTLE_MS = 600;
+    let settleUntil = performance.now() + SETTLE_MS;
+    let samples: number[] = [];
     const onTilt = (e: DeviceOrientationEvent) => {
       const deg = tiltDegrees(e, screenAngle());
       if (deg === null) return;
       gotData = true;
-      if (neutral === null) neutral = deg;
+      if (neutral === null) {
+        tilt.current = 0;
+        if (performance.now() < settleUntil) return;
+        samples.push(deg);
+        if (samples.length < 5) return;
+        neutral = samples.reduce((a, b) => a + b, 0) / samples.length;
+      }
       tilt.current = steerFromTilt(deg, neutral);
     };
     const recalibrate = () => {
       neutral = null;
+      samples = [];
+      settleUntil = performance.now() + SETTLE_MS;
       tilt.current = 0;
     };
     const listen = () => {
       window.addEventListener("deviceorientation", onTilt);
       timer = window.setTimeout(() => {
         if (gotData) return;
-        chooseSteer("keys");
+        setSteerMode("keys");
         setNotice("Eğim sensörü yanıt vermedi, tuşlara geçildi.");
       }, 1500);
     };
@@ -181,6 +205,7 @@ export function TestDrive3D({
       window.removeEventListener("orientationchange", recalibrate);
       screen.orientation?.removeEventListener?.("change", recalibrate);
       window.removeEventListener("galeri-tilt-granted", onGranted);
+      setNeedsTap(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [steerMode]);
@@ -194,7 +219,7 @@ export function TestDrive3D({
       if (answer === "granted") window.dispatchEvent(new Event("galeri-tilt-granted"));
       else throw new Error("reddedildi");
     } catch {
-      chooseSteer("keys");
+      setSteerMode("keys");
       setNotice("Eğim izni verilmedi, tuşlara geçildi.");
     }
   }
@@ -482,7 +507,7 @@ export function TestDrive3D({
       // direksiyon
       const grip = has("grip") ? 0.55 : 1;
       const keySteer = (k.left ? -1 : 0) + (k.right ? 1 : 0);
-      const steer = keySteer !== 0 || steerModeRef.current === "keys" ? keySteer : tilt.current;
+      const steer = keySteer !== 0 || steerModeRef.current === "keys" || tipShownRef.current ? keySteer : tilt.current;
       let targetVx = steer * 5.2 * grip;
       if (speed < 5) targetVx = 0;
       const ease = has("grip") ? 2.2 : 8;
@@ -619,6 +644,7 @@ export function TestDrive3D({
     <div className="drive-full">
       <div ref={containerRef} className="drive-canvas" />
 
+      <div className="drive-head">
       <div className="drive-top">
         <strong className="drive-speed">{hud.speed} km/s</strong>
         <span>
@@ -643,10 +669,20 @@ export function TestDrive3D({
         )}
       </div>
 
+      <div className="drive-banners">
+        {portraitTip && !over && <div className="drive-banner">📱↔️ Daha rahat sürüş için telefonu yan çevir</div>}
+        {notice && !over && (
+          <div className="drive-banner" onClick={() => setNotice(null)}>
+            {notice}
+          </div>
+        )}
+      </div>
+
       <div className="drive-notes">
         {hints.length === 0 && (
           <div className="hint muted">
             {delivery ? "Aracı galerine sürüyorsun. Trafiğe dikkat!" : "Sür, gözünü kulağını açık tut..."}
+            {!window.matchMedia?.("(pointer: coarse)").matches && " ⌨️ Ok tuşları / WASD"}
           </div>
         )}
         {hints.slice(-3).map((h, i) => (
@@ -656,12 +692,8 @@ export function TestDrive3D({
         ))}
       </div>
 
-      {portraitTip && !over && <div className="drive-tip">📱↔️ Daha rahat sürüş için telefonu yan çevir</div>}
-      {notice && !over && (
-        <div className="drive-tip" onClick={() => setNotice(null)}>
-          {notice}
-        </div>
-      )}
+      </div>
+
       {needsTap && (
         <button className="drive-tip primary" onClick={grantTilt}>
           📱 Eğimle sürmek için dokun
@@ -674,22 +706,23 @@ export function TestDrive3D({
       )}
 
       <div className="drive-pedals">
+        {/* sol başparmak: fren ve yön, sağ başparmak: yalnız gaz */}
         <div className="pedal-side">
           <button className="pedal brake" {...touchBtn("down")} aria-label="Fren">
             FREN
           </button>
-          {steerMode === "keys" && (
-            <button className="pedal steer" {...touchBtn("left")} aria-label="Sola dön">
-              ⬅️
-            </button>
+          {(steerMode === "keys" || needsTap) && (
+            <div className="steer-pair">
+              <button className="pedal steer" {...touchBtn("left")} aria-label="Sola dön">
+                ⬅️
+              </button>
+              <button className="pedal steer" {...touchBtn("right")} aria-label="Sağa dön">
+                ➡️
+              </button>
+            </div>
           )}
         </div>
         <div className="pedal-side">
-          {steerMode === "keys" && (
-            <button className="pedal steer" {...touchBtn("right")} aria-label="Sağa dön">
-              ➡️
-            </button>
-          )}
           <button className="pedal gas" {...touchBtn("up")} aria-label="Gaz">
             GAZ
           </button>

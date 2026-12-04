@@ -225,12 +225,17 @@ assert(nudgePrice(1_000_000, 5) === 1_050_000 && nudgePrice(1_000_000, -20) === 
 assert(nudgePrice(123_456, 1) === 125_000, "1.000 ₺'ye yuvarlanır");
 assert(nudgePrice(0, 10) === 0 && nudgePrice(0, -10) === 0, "boş kutu boş kalır");
 assert(nudgePrice(2_000, -20) === 1_000, "1.000 ₺'nin altına inmez");
+assert(nudgePrice(10_300, 1) === 11_000 && nudgePrice(10_700, -1) === 10_000, "yuvarlama yönü ters çevirmez");
 
 // ---- eğimle direksiyon ----
 assert(steerFromTilt(2, 0) === 0 && steerFromTilt(-2.9, 0) === 0, "ölü bölge");
 assert(steerFromTilt(25, 0) === 1 && steerFromTilt(-40, 0) === -1, "tam dönüş ve sınır");
 assert(Math.abs(steerFromTilt(14, 0) - 0.5) < 1e-9, "ölü bölgeden sonra doğrusal");
 assert(steerFromTilt(30, 10) === steerFromTilt(20, 0), "başlangıç eğimi sıfır sayılır");
-assert(tiltDegrees({ beta: 5, gamma: 12 }, 0) === 12 && tiltDegrees({ beta: 5, gamma: 12 }, 90) === 5, "dikey gamma, yatay beta");
-assert(tiltDegrees({ beta: 5, gamma: 12 }, 180) === -12 && tiltDegrees({ beta: 5, gamma: 12 }, 270) === -5, "ters yönler");
+const near = (a: number | null, b: number) => a !== null && Math.abs(a - b) < 0.05;
+assert(near(tiltDegrees({ beta: 0, gamma: 12 }, 0), 12) && near(tiltDegrees({ beta: 5, gamma: 99 }, 90), 5), "düz tutuşta dikey gamma, yatay beta");
+assert(near(tiltDegrees({ beta: 0, gamma: 12 }, 180), -12) && near(tiltDegrees({ beta: 5, gamma: 0 }, 270), -5), "ters yönler");
+assert(near(tiltDegrees({ beta: 70, gamma: 24 }, 0), 8), "dikey tutuşta gerçek yatış ölçülür (70° tutuş, 24° gamma = 8°)");
+assert(near(tiltDegrees({ beta: 170, gamma: 0 }, 90), 10), "yatayda ekran aşağı bakınca sıçramaz");
+assert(steerFromTilt(60, 0) === 0 && steerFromTilt(-50, 0) === 0, "45°'den büyük sapma (telefon döndürülüyor) direksiyonu sıfırlar");
 assert(tiltDegrees({ beta: null, gamma: null }, 0) === null, "sensör yoksa null");
