@@ -1,6 +1,6 @@
 /** Borsa / kripto / ihracat testleri. Çalıştırma: npm run test:exchange */
-import { applyAction, newGameState } from "../src/game/state";
-import { ASSETS, assetDef, ensureExchange, EXPORT_COMMISSION, EXPORT_INSPECTION_FEE, initialExchange, portfolioValue, stepExchange } from "../src/game/exchange";
+import { applyAction, migrateSave, newGameState } from "../src/game/state";
+import { ASSETS, assetDef, buyQuote, sellQuote, ensureExchange, EXPORT_COMMISSION, EXPORT_INSPECTION_FEE, initialExchange, portfolioValue, stepExchange } from "../src/game/exchange";
 import { generateListing } from "../src/game/carFactory";
 import { carValue } from "../src/game/valuation";
 import { makeFault } from "../src/game/faults";
@@ -22,7 +22,7 @@ const bought = applyAction(s0, { type: "EX_BUY", key: "ANAH", amount: 100000 });
 assert(bought.money === s0.money - 100000, "alım kasadan düştü");
 const h = bought.exchange.holdings.ANAH;
 assert(h && h.qty > 0 && h.cost === 100000, "pozisyon açıldı");
-assert(h.qty * bought.exchange.prices.ANAH < 100000, "komisyon düşüldü");
+assert(h.qty * bought.exchange.prices.ANAH < 100000, "komisyon ve alış farkı düşüldü");
 assert(portfolioValue(bought) > 0, "portföy değeri hesaplanıyor");
 
 const rich = JSON.parse(JSON.stringify(bought)) as GameState;
@@ -30,7 +30,7 @@ rich.exchange.prices.ANAH *= 1.5;
 const sold = applyAction(rich, { type: "EX_SELL", key: "ANAH", fraction: 1 });
 assert(!sold.exchange.holdings.ANAH, "tamamı satılınca pozisyon silindi");
 assert(sold.money > bought.money + 100000, "fiyat %50 artınca kârla satıldı");
-assert(sold.stats.totalProfit > 0, "gerçekleşen kâr istatistiğe yazıldı");
+assert((sold.stats.exchangeProfit ?? 0) > 0, "gerçekleşen kâr borsa istatistiğine yazıldı");
 assert(applyAction(s0, { type: "EX_BUY", key: "BTK", amount: s0.money + 1 }) === s0, "yetersiz bakiyeyle alım reddedildi");
 
 // Fiyat hareketi: 200 gün, hepsi pozitif ve sınırlı
@@ -123,6 +123,44 @@ function mulberry32(seed: number) {
   const up = ensureExchange(legacy, 40);
   assert(up.prices.BTK === 1234 && up.prices.DGK === 3.3 && up.holdings.DGK.qty === 10, "eski kayıtta fiyat ve varlıklar korunur");
   assert(Object.keys(up.prices).length === 25 && up.regime === "yatay" && up.regimeUntilDay === 50 && Array.isArray(up.news), "eski kayda yeni varlıklar ve hava eklenir");
+}
+
+// ---- Alım-satım kuralları ----
+{
+  const anah = assetDef("ANAH");
+  const b = buyQuote(anah, 100, 100000);
+  assert(b.avgPrice > 100 && sellQuote(anah, 100, b.qty).avgPrice < 100, "alış orta fiyatın üstünde, satış altında");
+  assert(sellQuote(anah, 100, b.qty).proceeds < 100000, "hemen al-sat döngüsü para kaybettirir");
+  assert(buyQuote(anah, 100, 1_000_000_000).impactPct <= 0.2 + 1e-9, "kayma en çok %20");
+  assert(buyQuote(anah, 100, 1_000_000).impactPct > buyQuote(anah, 100, 10_000).impactPct, "büyük emir daha çok kayar");
+
+  const buy = applyAction(s0, { type: "EX_BUY", key: "ANAH", amount: 200000 });
+  const up = JSON.parse(JSON.stringify(buy)) as GameState;
+  up.exchange.prices.ANAH *= 1.5;
+  const half = applyAction(up, { type: "EX_SELL", key: "ANAH", fraction: 0.5 });
+  const all = applyAction(half, { type: "EX_SELL", key: "ANAH", fraction: 1 });
+  assert(all.stats.totalProfit === s0.stats.totalProfit, "borsa kârı toplam kâra (lige) yazılmaz");
+  assert((all.stats.exchangeProfit ?? 0) > 0 && half.stats.exchangeProfit! < all.stats.exchangeProfit!, "borsa kârı ayrı tutulur");
+  assert(buy.xp - s0.xp === 3 && half.xp - up.xp === 3, "her işlem sabit +3 XP");
+  assert(JSON.stringify(all.achievements) === JSON.stringify(up.achievements), "borsa satışı başarım tetiklemez");
+
+  const crash = JSON.parse(JSON.stringify(buy)) as GameState;
+  crash.exchange.prices.ANAH = 0.01;
+  const cs = applyAction(crash, { type: "EX_SELL", key: "ANAH", fraction: 1 });
+  assert(!Number.isNaN(cs.money) && cs.money >= crash.money && !Number.isNaN(cs.stats.exchangeProfit), "0,01 ₺'de satış NaN üretmez");
+
+  const legacy = JSON.parse(JSON.stringify(buy)) as GameState & { stats: { exchangeProfit?: number } };
+  legacy.exchange = { prices: { ...legacy.exchange.prices }, history: legacy.exchange.history, holdings: legacy.exchange.holdings } as ExchangeState;
+  for (const k of ["SLR", "GNSM", "ALTN"]) delete legacy.exchange.prices[k];
+  delete legacy.stats.exchangeProfit;
+  const pv = portfolioValue(legacy);
+  const m = migrateSave(JSON.parse(JSON.stringify(legacy)))!;
+  assert(m.stats.exchangeProfit === 0 && m.exchange.holdings.ANAH.qty === legacy.exchange.holdings.ANAH.qty && portfolioValue(m) === pv, "eski kayıt: varlıklar ve portföy değeri aynı, borsa kârı 0");
+  assert(m.exchange.regime === "yatay" && m.exchange.prices.ALTN === assetDef("ALTN").start, "eski kayda hava ve yeni varlıklar eklenir");
+
+  let d = s0;
+  for (let i = 0; i < 200; i++) d = applyAction(d, { type: "END_DAY" });
+  assert(d.exchange.news.length <= 10 && ASSETS.every((a) => d.exchange.prices[a.key] >= 0.01), "200 gün: haber listesi budanır, fiyatlar ≥ 0,01");
 }
 
 // İhracat

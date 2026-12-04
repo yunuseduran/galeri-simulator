@@ -379,6 +379,25 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
   return out;
 }
 
+/** Alış: tutar (komisyon dahil) karşılığı alınacak adet; fiyat = orta × (1 + fark/2) × (1 + kayma) */
+export function buyQuote(a: AssetDef, mid: number, amount: number): { qty: number; avgPrice: number; impactPct: number; fee: number } {
+  const fee = amount * a.fee;
+  const net = Math.max(0, amount - fee);
+  const impactPct = Math.min(0.2, (0.5 * net) / a.liquidity);
+  const avgPrice = mid * (1 + a.spread / 2) * (1 + impactPct);
+  const qty = avgPrice > 0 ? Math.floor((net / avgPrice) * 10000) / 10000 : 0;
+  return { qty, avgPrice, impactPct, fee };
+}
+
+/** Satış: adet karşılığı eline geçecek tutar; fiyat = orta × (1 − fark/2) × (1 − kayma) */
+export function sellQuote(a: AssetDef, mid: number, qty: number): { proceeds: number; avgPrice: number; impactPct: number; fee: number } {
+  const impactPct = Math.min(0.2, (0.5 * qty * mid) / a.liquidity);
+  const avgPrice = mid * (1 - a.spread / 2) * (1 - impactPct);
+  const gross = qty * avgPrice;
+  const fee = gross * a.fee;
+  return { proceeds: Math.max(0, Math.round(gross - fee)), avgPrice, impactPct, fee };
+}
+
 /** Portföyün güncel değeri (orta fiyat) */
 export function portfolioValue(s: GameState): number {
   let v = 0;

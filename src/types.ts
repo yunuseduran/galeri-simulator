@@ -458,6 +458,8 @@ export interface GameState {
     carsBought: number;
     carsSold: number;
     totalProfit: number;
+    /** Borsa kârı (lige ve rozete sayılmaz) */
+    exchangeProfit: number;
     bestFlip: number;
     auctionsWon: number;
     repairsDone: number;

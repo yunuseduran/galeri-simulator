@@ -44,6 +44,8 @@ import {
   refreshExportOffers,
   stepExchange,
   carMarketSignal,
+  buyQuote,
+  sellQuote,
 } from "./exchange";
 import { carValue } from "./valuation";
 import {
@@ -245,6 +247,7 @@ export function newGameState(
       carsBought: 0,
       carsSold: 0,
       totalProfit: 0,
+      exchangeProfit: 0,
       bestFlip: 0,
       auctionsWon: 0,
       repairsDone: 0,
@@ -294,6 +297,7 @@ const emptyState: GameState = {
     carsBought: 0,
     carsSold: 0,
     totalProfit: 0,
+    exchangeProfit: 0,
     bestFlip: 0,
     auctionsWon: 0,
     repairsDone: 0,
@@ -850,8 +854,8 @@ function reducer(state: GameState, action: Action): GameState {
       const a = assetDef(action.key);
       const amount = Math.floor(action.amount);
       if (amount < 100 || s.money < amount) return state;
-      const price = s.exchange.prices[a.key];
-      const qty = Math.floor(((amount * (1 - a.fee)) / price) * 10000) / 10000;
+      const q = buyQuote(a, s.exchange.prices[a.key], amount);
+      const qty = q.qty;
       if (qty <= 0) return state;
       s.money -= amount;
       const h = s.exchange.holdings[a.key] ?? { qty: 0, cost: 0 };
@@ -859,7 +863,7 @@ function reducer(state: GameState, action: Action): GameState {
       h.cost += amount;
       s.exchange.holdings[a.key] = h;
       log(s, {
-        text: `${a.emoji} ${a.name}: ${qty} adet alındı (${fmtMoney(amount)}, komisyon %${(a.fee * 100).toFixed(1)}).`,
+        text: `${a.emoji} ${a.name}: ${qty} adet alındı (${fmtMoney(amount)}, ortalama ${q.avgPrice.toLocaleString("tr-TR", { maximumFractionDigits: 4 })} ₺).`,
         amount: -amount,
         kind: "gider",
       });
@@ -875,22 +879,21 @@ function reducer(state: GameState, action: Action): GameState {
       const frac = Math.min(1, Math.max(0.01, action.fraction));
       const qty = frac >= 1 ? h.qty : Math.floor(h.qty * frac * 10000) / 10000;
       if (qty <= 0) return state;
-      const gross = qty * s.exchange.prices[a.key];
-      const proceeds = Math.round(gross * (1 - a.fee));
+      const proceeds = sellQuote(a, s.exchange.prices[a.key], qty).proceeds;
       const costPart = h.cost * (qty / h.qty);
       const pnl = Math.round(proceeds - costPart);
       s.money += proceeds;
-      s.stats.totalProfit += pnl;
+      // borsa kârı lige / rozete sayılmaz: ayrı tutulur
+      s.stats.exchangeProfit = (s.stats.exchangeProfit ?? 0) + pnl;
       h.qty = Math.round((h.qty - qty) * 10000) / 10000;
       h.cost -= costPart;
       if (h.qty <= 0) delete s.exchange.holdings[a.key];
       log(s, {
-        text: `${a.emoji} ${a.name}: ${qty} adet satıldı. ${pnl >= 0 ? "Kâr" : "Zarar"}: ${fmtMoney(pnl)}`,
+        text: `${a.emoji} ${a.name}: ${qty} adet satıldı. ${pnl >= 0 ? "Borsa kârı" : "Borsa zararı"}: ${fmtMoney(pnl)}`,
         amount: proceeds,
         kind: pnl >= 0 ? "gelir" : "uyari",
       });
-      addXp(s, 3 + Math.max(0, Math.floor(pnl / 20000)));
-      checkMilestones(s);
+      addXp(s, 3);
       return s;
     }
 
@@ -1302,8 +1305,7 @@ function reducer(state: GameState, action: Action): GameState {
       }
       s.cases = s.cases.filter((c) => c.status === "acik" || (c.closedDay ?? s.day) > s.day - 30);
 
-      // Borsa / kripto / döviz günlük hareketi + ihracat talepleri
-      for (const t of stepExchange(s.exchange, { day: s.day, carMarket: carMarketSignal(s.marketModifiers, s.day) })) log(s, { text: t, kind: "olay" });
+      // İhracat talepleri (borsa adımı aşağıda, günlük olaylardan sonra)
       refreshExportOffers(s);
 
       // Dükkan gelirleri (yıkama, parça, kafeterya, pompa...)
@@ -1440,6 +1442,8 @@ function reducer(state: GameState, action: Action): GameState {
 
       // Rastgele olaylar
       applyDailyEvents(s);
+      // Borsa: araba piyasası olaylarından sonra (otomotiv hisseleri aynı günün değişimini görür)
+      for (const t of stepExchange(s.exchange, { day: s.day, carMarket: carMarketSignal(s.marketModifiers, s.day) })) log(s, { text: t, kind: "olay" });
 
       checkMilestones(s);
       return s;
@@ -1501,7 +1505,8 @@ export function migrateSave(parsed: GameState): GameState | null {
         parsed.cases.push(newNoteCase(parsed, n.id, Math.random));
       }
     }
-    parsed.exchange = ensureExchange(parsed.exchange);
+    parsed.exchange = ensureExchange(parsed.exchange, parsed.day);
+    parsed.stats.exchangeProfit = parsed.stats.exchangeProfit ?? 0;
     parsed.exports = parsed.exports ?? [];
     refreshExportOffers(parsed);
     // Eski kayıtlarda her ile en az MIN_PER_CITY ilan olsun
