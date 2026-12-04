@@ -15,7 +15,7 @@ export function makeLabelSprite(text: string, scale = 1): THREE.Sprite {
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
   const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })
+    new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false })
   );
   sprite.scale.set(6.4 * scale, 1.6 * scale, 1);
   return sprite;

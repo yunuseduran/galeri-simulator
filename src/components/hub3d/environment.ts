@@ -1,13 +1,66 @@
 import * as THREE from "three";
+import type { Quality } from "./render-policy";
 
-/** Işıklar, zemin, yol ve oyun saatine göre gökyüzü */
-export function createEnvironment(scene: THREE.Scene) {
-  // ---- ışıklar ----
-  const hemi = new THREE.HemisphereLight(0xbfd9ff, 0x2a3550, 0.9);
+/** Katı yüzeyler gölge düşürür ve alır; saydam camlar karışmaz */
+export function markShadows(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const m = mesh.material as THREE.Material;
+    if ((m as THREE.MeshBasicMaterial).isMeshBasicMaterial || m.transparent) return;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  });
+}
+
+/** Güneş, gök ışığı ve oyun saatine göre gökyüzü */
+export function createLighting(scene: THREE.Scene) {
+  const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x4a4438, 1.0);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff2d0, 1.1);
+  const sun = new THREE.DirectionalLight(0xfff0cc, 1.6);
   sun.position.set(20, 30, 12);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 24, bottom: -24, near: 5, far: 80 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.04;
   scene.add(sun);
+
+  const skyDay = new THREE.Color(0x8fc3e8);
+  const skyEve = new THREE.Color(0xc96a4a);
+  const skyNight = new THREE.Color(0x0c1030);
+
+  return {
+    update(hour: number, dt: number) {
+      let sky = skyDay;
+      let sunI = 1.6;
+      let hemiI = 1.0;
+      if (hour >= 21) {
+        sky = skyNight;
+        sunI = 0.3;
+        hemiI = 0.55;
+      } else if (hour >= 17) {
+        sky = skyEve;
+        sunI = 0.95;
+        hemiI = 0.75;
+      }
+      const k = Math.min(1, dt * 2);
+      (scene.background as THREE.Color | null) ??= sky.clone();
+      (scene.background as THREE.Color).lerp(sky, k);
+      scene.fog?.color.copy(scene.background as THREE.Color);
+      sun.intensity += (sunI - sun.intensity) * k;
+      hemi.intensity += (hemiI - hemi.intensity) * k;
+    },
+    applyQuality(q: Quality) {
+      sun.castShadow = q === 0;
+    },
+  };
+}
+
+/** Işıklar, zemin ve yol */
+export function createEnvironment(scene: THREE.Scene) {
+  const lighting = createLighting(scene);
 
   // ---- zemin, parsel, yol ----
   const grass = new THREE.Mesh(
@@ -52,30 +105,17 @@ export function createEnvironment(scene: THREE.Scene) {
   sidewalk.position.set(0, 0.015, 9);
   scene.add(sidewalk);
 
-  const skyDay = new THREE.Color(0x8fc3e8);
-  const skyEve = new THREE.Color(0xc96a4a);
-  const skyNight = new THREE.Color(0x0c1030);
+  for (const o of scene.children) {
+    if ((o as THREE.Mesh).isMesh) o.receiveShadow = true;
+  }
 
   return {
+    applyQuality: lighting.applyQuality,
     update(hour: number, dt: number, windowMats: THREE.MeshLambertMaterial[]) {
-      let sky = skyDay;
-      let lightI = 1.1;
-      let winGlow = 0;
-      if (hour >= 21) {
-        sky = skyNight;
-        lightI = 0.25;
-        winGlow = 0.9;
-      } else if (hour >= 17) {
-        sky = skyEve;
-        lightI = 0.6;
-        winGlow = 0.4;
-      }
-      (scene.background as THREE.Color | null) ??= new THREE.Color();
-      (scene.background as THREE.Color).lerp(sky, dt * 2);
-      scene.fog!.color.copy(scene.background as THREE.Color);
-      sun.intensity += (lightI - sun.intensity) * dt * 2;
+      lighting.update(hour, dt);
+      const winGlow = hour >= 21 ? 0.9 : hour >= 17 ? 0.4 : 0;
       for (const m of windowMats) {
-        m.emissiveIntensity += (winGlow - m.emissiveIntensity) * dt * 2;
+        m.emissiveIntensity += (winGlow - m.emissiveIntensity) * Math.min(1, dt * 2);
       }
     },
   };

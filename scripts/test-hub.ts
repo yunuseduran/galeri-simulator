@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { cameraPreset } from "../src/components/hub3d/camera";
 import { createQualityGovernor, shouldRender } from "../src/components/hub3d/render-policy";
+import { createLighting, markShadows } from "../src/components/hub3d/environment";
 
 function assert(cond: unknown, msg: string): void {
   if (!cond) {
@@ -45,3 +46,28 @@ assert(run(16, 600) === 2, "geri çıkmaz");
 const h = createQualityGovernor();
 for (let i = 0; i < 500; i++) h.sample(1000);
 assert(h.sample(16) === 0, "arka plandan dönüş kaliteyi düşürmez");
+
+// ---- ışık ve gölge ----
+const litScene = new THREE.Scene();
+litScene.fog = new THREE.Fog(0x000000, 45, 90);
+const lighting = createLighting(litScene);
+const sun = litScene.children.find((o) => (o as THREE.DirectionalLight).isDirectionalLight) as THREE.DirectionalLight;
+lighting.applyQuality(0);
+assert(sun.castShadow, "kalite 0: güneş gölge düşürür");
+const sc = sun.shadow.camera;
+assert(sc.left <= -22 && sc.right >= 22 && sc.top >= 18 && sc.bottom <= -18 && sc.far >= 70, "gölge kamerası parseli kapsar");
+assert(sun.shadow.mapSize.x === 1024, "gölge haritası 1024");
+lighting.applyQuality(1);
+assert(!sun.castShadow, "kalite 1: gölge kapalı");
+for (let i = 0; i < 200; i++) lighting.update(8, 0.05);
+const dayI = sun.intensity;
+for (let i = 0; i < 200; i++) lighting.update(17, 0.05);
+const eveI = sun.intensity;
+for (let i = 0; i < 200; i++) lighting.update(21, 0.05);
+assert(dayI > eveI && eveI > sun.intensity, "gündüz > akşam > gece ışığı");
+assert((litScene.background as THREE.Color).getHex() === 0x0c1030, "gece gökyüzü rengi");
+const solid = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial());
+const glass = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial({ transparent: true }));
+const group = new THREE.Group().add(solid, glass);
+markShadows(group);
+assert(solid.castShadow && solid.receiveShadow && !glass.castShadow, "katı yüzey gölge düşürür, cam düşürmez");

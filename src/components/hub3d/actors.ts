@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { facilityLevel } from "../../game/facilities";
 import type { GameState } from "../../types";
+import { markShadows } from "./environment";
 import { makeCar, makePerson } from "./fallbacks";
 import { makeLabelSprite } from "./labels";
 import { CAR_COLORS, LOTS, type Clickable } from "./layout";
@@ -15,6 +16,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
     g.position.set(-30 + i * 12, 0, dir === 1 ? 13 : 11);
     g.rotation.y = dir === 1 ? 0 : Math.PI;
     roadCars.push({ g, speed: 5 + Math.random() * 5, dir });
+    markShadows(g);
     scene.add(g);
   }
 
@@ -23,6 +25,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
     const g = makePerson([0xd85a30, 0x3e6ec0, 0x1d9e75][i]);
     g.position.set(-14 + i * 4, 0, 8.3);
     g.visible = false;
+    markShadows(g);
     walkers.push({ g, x: -14 + i * 4, target: -8 + Math.random() * 10 });
     scene.add(g);
     // yürüyen müşteriye tıklamak Müşteriler panelini açar
@@ -78,6 +81,7 @@ export function createActors(scene: THREE.Scene, clickables: Clickable[]) {
 
   // pompa müşterisi
   const pompaCar = makeCar(0x3e6ec0);
+  markShadows(pompaCar);
   pompaCar.visible = false;
   scene.add(pompaCar);
   let pompaPhase = 0; // 0 bekle, 1 geliyor, 2 dolduruyor, 3 gidiyor

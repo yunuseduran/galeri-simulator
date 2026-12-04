@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { facilityLevel, type FacilityKey } from "../../game/facilities";
 import type { GameState } from "../../types";
 import { makeCar } from "./fallbacks";
+import { markShadows } from "./environment";
 import { makeLabelSprite } from "./labels";
 import { CAR_COLORS, FACILITY_COLORS, FACILITY_NAMES, FACILITY_PANEL, LOTS, type Clickable } from "./layout";
 
@@ -144,6 +145,7 @@ export function createFacilities(scene: THREE.Scene, getState: () => GameState, 
       g.add(label);
     }
 
+    markShadows(g);
     scene.add(g);
     buildingGroups.set(key, g);
     lastLevels.set(key, level);
@@ -230,6 +232,7 @@ export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
   const bbLabel = makeLabelSprite("🛒 İLANLAR", 0.9);
   bbLabel.position.set(0, 4.2, 0.3);
   billboard.add(bbLabel);
+  markShadows(billboard);
   scene.add(billboard);
   clickables.push({ obj: billboard, hit: { panel: "pazar", label: "🛒 İlan Pazarı" } });
 
@@ -250,6 +253,7 @@ export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
   const fLabel = makeLabelSprite("🏆 Lig", 0.8);
   fLabel.position.set(0, 6, 0);
   flag.add(fLabel);
+  markShadows(flag);
   scene.add(flag);
   clickables.push({ obj: flag, hit: { panel: "lig", label: "🏆 Lig" } });
 
@@ -270,6 +274,7 @@ export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
   const oLabel = makeLabelSprite("🏦 Ofis", 0.8);
   oLabel.position.set(0, 3.8, 0);
   office.add(oLabel);
+  markShadows(office);
   scene.add(office);
   clickables.push({ obj: office, hit: { panel: "ofis", label: "🏦 Ofis" } });
 
@@ -299,6 +304,7 @@ export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
   const lLabel = makeLabelSprite("⚖️ Avukat", 0.8);
   lLabel.position.set(0, 4, 0);
   lawyerOffice.add(lLabel);
+  markShadows(lawyerOffice);
   scene.add(lawyerOffice);
   clickables.push({ obj: lawyerOffice, hit: { panel: "avukat", label: "⚖️ Avukat" } });
 
@@ -320,6 +326,7 @@ export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
   const bLabel = makeLabelSprite("📈 Borsa", 0.9);
   bLabel.position.set(0, 7.3, 0);
   bourse.add(bLabel);
+  markShadows(bourse);
   scene.add(bourse);
   clickables.push({ obj: bourse, hit: { panel: "borsa", label: "📈 Borsa" } });
 
@@ -349,6 +356,7 @@ export function createLandmarks(scene: THREE.Scene, clickables: Clickable[]) {
   const pLabel = makeLabelSprite("🚢 İhracat", 0.85);
   pLabel.position.set(0, 4.2, 0);
   port.add(pLabel);
+  markShadows(port);
   scene.add(port);
   clickables.push({ obj: port, hit: { panel: "ihracat", label: "🚢 İhracat" } });
 

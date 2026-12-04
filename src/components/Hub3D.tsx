@@ -7,7 +7,7 @@ import { sfx } from "../game/sound";
 import { createActors } from "./hub3d/actors";
 import { createFacilities, createLandmarks } from "./hub3d/buildings";
 import { cameraPreset } from "./hub3d/camera";
-import { createEnvironment } from "./hub3d/environment";
+import { createEnvironment, markShadows } from "./hub3d/environment";
 import { attachInput } from "./hub3d/input";
 import type { Clickable, FlyTarget, PanelKey } from "./hub3d/layout";
 import { createQualityGovernor, shouldRender, type Quality } from "./hub3d/render-policy";
@@ -53,6 +53,10 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -121,6 +125,7 @@ export const Hub3D = forwardRef<Hub3DHandle, Hub3DProps>(function Hub3D({ onOpen
     function applyQuality(q: Quality) {
       quality = q;
       renderer.shadowMap.enabled = q === 0;
+      environment.applyQuality(q);
       renderer.setPixelRatio(q === 2 ? 1 : Math.min(2, window.devicePixelRatio));
       scene.traverse((o) => {
         const material = (o as THREE.Mesh).material;
