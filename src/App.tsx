@@ -22,6 +22,8 @@ import { Ledger } from "./components/Ledger";
 import { FxLayer } from "./components/Fx";
 import { startDuelWatcher, useMyTrophies } from "./game/compete";
 import { tierOf } from "./game/tiers";
+import { peekPendingInvite, takePendingInvite } from "./game/pendingInvite";
+import { JoinInvite } from "./components/JoinInvite";
 import { sfx } from "./game/sound";
 
 const PANEL_TITLES: Record<PanelKey, string> = {
@@ -79,6 +81,17 @@ export default function App() {
   panelRef.current = panel;
   const [tour, setTour] = useState<number | null>(null);
   const trophies = useMyTrophies();
+  const [invite, setInvite] = useState<string | null>(null);
+
+  // davet linkiyle gelindiyse: oturum ve oyun hazır olunca katılma penceresi
+  useEffect(() => {
+    const check = () => {
+      if (user && state.started && peekPendingInvite()) setInvite(takePendingInvite());
+    };
+    check();
+    window.addEventListener("galeri-invite", check);
+    return () => window.removeEventListener("galeri-invite", check);
+  }, [user, state.started]);
 
   // kapışma sonuçları arka planda izlenir ve bildirilir
   useEffect(() => (user && state.started ? startDuelWatcher() : undefined), [user, state.started]);
@@ -328,6 +341,19 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {invite && (
+        <JoinInvite
+          code={invite}
+          onClose={(joined) => {
+            setInvite(null);
+            if (joined) {
+              sessionStorage.setItem("galeri-league-tab", "private");
+              openPanel("lig");
+            }
+          }}
+        />
       )}
 
       <FxLayer />

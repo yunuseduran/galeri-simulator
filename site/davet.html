@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lige davet — Galeri Simülatörü</title>
+  <meta property="og:title" content="Galeri Simülatörü — Lige davet edildin" />
+  <meta property="og:description" content="Arkadaşının özel ligine katıl, haftalık kâr yarışına gir." />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <main class="card">
+    <div class="logo">🏁</div>
+    <h1>Lige davet edildin!</h1>
+    <p>Arkadaşın seni Galeri Simülatörü'ndeki özel ligine çağırıyor.</p>
+    <div class="code" id="code">——————</div>
+    <p class="muted">Davet kodu</p>
+    <a class="btn" id="open" href="#">📱 Oyunda aç</a>
+    <p class="muted">Oyun yüklüyse bu bağlantı oyunu açar. Açılmazsa oyunda <b>Lig → Özel Ligler → Kodla Katıl</b> bölümüne kodu yaz.</p>
+    <p class="muted" id="store">Oyun yakında Google Play'de.</p>
+  </main>
+  <script>
+    var m = /\/davet\/([A-Za-z0-9]{6})/.exec(location.pathname);
+    var code = m ? m[1].toUpperCase() : "";
+    document.getElementById("code").textContent = code || "Kod bulunamadı";
+    // Android'de aynı https bağlantısı, uygulama yüklüyse uygulamayı açar
+    document.getElementById("open").href = location.href;
+  </script>
+</body>
+</html>

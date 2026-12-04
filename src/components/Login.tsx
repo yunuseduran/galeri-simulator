@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { login, register } from "../game/auth";
 import { hasLegacyAccounts, useLeague } from "../game/cloud";
+import { peekPendingInvite } from "../game/pendingInvite";
 import { fmtMoney } from "../game/state";
 import { cityName } from "../data/cities";
 
@@ -96,6 +97,14 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
         <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 12, marginBottom: 0 }}>
           🔒 İlerlemen buluta kaydedilir: başka bir telefondan aynı kullanıcı adıyla girip kaldığın
           yerden devam edebilirsin. Kullanıcı adı 3-16 karakter, şifre en az 6 karakter.
+          {peekPendingInvite() && (
+            <>
+              <br />
+              <strong style={{ color: "var(--accent2)" }}>
+                🏁 Bir lige davet edildin! Giriş yap ya da kayıt ol, sonra katılma ekranı açılacak.
+              </strong>
+            </>
+          )}
           {hasLegacyAccounts() && (
             <>
               <br />

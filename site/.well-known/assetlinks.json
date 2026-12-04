@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.duran.galerisimulator",
+      "sha256_cert_fingerprints": [
+        "87:18:B9:F1:FB:3E:F8:12:35:E7:68:5E:A1:81:F1:29:1C:C8:3D:77:AE:DB:0B:2B:D8:4C:44:E4:7F:A7:5B:AF"
+      ]
+    }
+  }
+]

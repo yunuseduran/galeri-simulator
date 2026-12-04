@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cityByPlate, cityName } from "../data/cities";
 import { playerRank } from "../game/rivals";
 import { useCloudStatus, useLeague } from "../game/cloud";
@@ -120,9 +120,13 @@ function PlayersLeague() {
 
 export function League() {
   const { state } = useGame();
+  // davetle katılınca doğrudan Özel Ligler açılır (bir kez; ekran açıldıktan sonra temizlenir)
   const [view, setView] = useState<"players" | "private" | "duels" | "rivals">(() =>
     sessionStorage.getItem("galeri-league-tab") === "private" ? "private" : "players"
   );
+  useEffect(() => {
+    sessionStorage.removeItem("galeri-league-tab");
+  }, []);
 
   const rows = [
     {

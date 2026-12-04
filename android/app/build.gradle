@@ -10,6 +10,16 @@ android {
         versionCode 1
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // Davet linki alan adı: .env.local içindeki VITE_INVITE_ORIGIN (yoksa hiçbir adrese eşleşmeyen yer tutucu)
+        def inviteHost = "davet.galerisim.invalid"
+        def envFile = rootProject.file("../.env.local")
+        if (envFile.exists()) {
+            envFile.eachLine { line ->
+                def m = line =~ /^VITE_INVITE_ORIGIN=https?:\/\/([^\/\s]+)/
+                if (m.find()) inviteHost = m.group(1)
+            }
+        }
+        manifestPlaceholders = [inviteHost: inviteHost]
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
