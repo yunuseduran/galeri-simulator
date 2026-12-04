@@ -89,6 +89,24 @@ export function generateCar(luxury = false): Car {
   return car;
 }
 
+/** Galeriye aracını satmaya gelen satıcı: yarısı acele eder (ucuz), daha az dürüst, 1-2 gün bekler */
+export function generateWalkIn(day: number, homeCity: number): Listing {
+  const l = generateListing(day, homeCity);
+  const urgent = chance(0.5);
+  const perceived = carValue({ ...l.car, hiddenFaults: [] });
+  const askMult = urgent ? rand(0.82, 0.95) : rand(0.95, 1.08);
+  l.sellerType = "sahibinden";
+  l.sellerName = randomPersonName();
+  l.sellerMood = urgent ? "acil" : "normal";
+  if (l.legal) l.legal = undefined; // kapıya gelen satıcı hukuki tuzak taşımaz; risk gizli kusurdadır
+  l.askingPrice = roundMoney(perceived * askMult, 5000);
+  l.minPrice = roundMoney(l.askingPrice * (urgent ? rand(0.85, 0.92) : rand(0.9, 0.96)), 1000);
+  l.honest = chance(0.55);
+  l.expiresDay = day + randInt(1, 2);
+  l.walkIn = true;
+  return l;
+}
+
 export function generateListing(day: number, preferCity?: number, luxury = false): Listing {
   const car = generateCar(luxury);
   const value = carValue(car);

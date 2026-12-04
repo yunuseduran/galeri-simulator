@@ -34,3 +34,6 @@ const big = { day: 3, listings: [{ id: "x" }], money: 5 } as unknown as GameStat
 const up = uploadable(big) as unknown as Record<string, unknown>;
 assert(Array.isArray(up.listings) && (up.listings as unknown[]).length === 0 && up.money === 5, "ilanlar gönderilmez (yeniden üretilir)");
 assert((big.listings as unknown[]).length === 1, "oyundaki ilanlar değişmez");
+const withWalk = { day: 3, listings: [{ id: "x" }, { id: "w", walkIn: true }], money: 5 } as unknown as GameState;
+const upW = uploadable(withWalk) as unknown as { listings: { id: string }[] };
+assert(upW.listings.length === 1 && upW.listings[0].id === "w", "galeriye gelen satıcı ilanı buluta gider");

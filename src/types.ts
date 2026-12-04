@@ -157,6 +157,8 @@ export interface Listing {
   legal?: LegalIssue;
   /** Hukuki sorgu yapıldı mı */
   legalChecked?: boolean;
+  /** Aracını satmak için galeriye gelen satıcı (oyuncunun ilinde, kısa süre bekler) */
+  walkIn?: boolean;
 }
 
 export type LegalIssue = "haciz" | "rehin" | "sahte";

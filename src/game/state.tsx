@@ -18,7 +18,7 @@ import { COSMETIC_LABELS, LEGAL_LABELS, PART_LABELS, STAFF_DEFS, isAvailable } f
 // Kaza hasarının yansıyabileceği parçalar (kendin sürerek getirme modu)
 const PART_KEYS_FOR_DAMAGE: PartKey[] = ["fren", "suspansiyon", "lastik", "motor"];
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
-import { generateListing, LUXURY_UNLOCK_MONEY, randomPersonName } from "./carFactory";
+import { generateListing, generateWalkIn, LUXURY_UNLOCK_MONEY, randomPersonName } from "./carFactory";
 import { dailyCustomers, priceRatio } from "./customers";
 import { applyDailyEvents, weeklyExpense } from "./events";
 import { canTakeLoan, makeLoan, type LoanOffer } from "./bank";
@@ -158,13 +158,15 @@ const LISTING_CAP = 1200;
  */
 function stockListings(s: GameState, extra: number): void {
   const counts = new Map<number, number>();
-  for (const l of s.listings) counts.set(l.cityPlate, (counts.get(l.cityPlate) ?? 0) + 1);
+  // galeriye gelen satıcılar ilan sayısına ve üst sınıra sayılmaz
+  const regular = s.listings.filter((l) => !l.walkIn);
+  for (const l of regular) counts.set(l.cityPlate, (counts.get(l.cityPlate) ?? 0) + 1);
   for (const c of CITIES) {
     for (let n = counts.get(c.plate) ?? 0; n < MIN_PER_CITY; n++) {
       s.listings.push(generateListing(s.day, c.plate));
     }
   }
-  const room = Math.max(0, Math.min(extra, LISTING_CAP - s.listings.length));
+  const room = Math.max(0, Math.min(extra, LISTING_CAP - regular.length));
   for (let i = 0; i < room; i++) s.listings.push(generateListing(s.day));
 
   // Kasası 10 milyon ₺'yi aşan oyuncular için her zaman en az LUXURY_MIN_LISTINGS lüks ilan bulunur
@@ -636,6 +638,7 @@ function reducer(state: GameState, action: Action): GameState {
       const li = s.listings.findIndex((x) => x.id === action.listingId);
       if (li < 0) return state;
       const l = s.listings[li];
+      if (l.walkIn && s.currentCity !== s.homeCity) return state; // galeriye gelen satıcıyla yalnız galerideyken anlaşılır
       const inGarageCount = s.inventory.length;
       if (inGarageCount >= s.gallerySlots) return state;
 
@@ -1469,6 +1472,13 @@ function reducer(state: GameState, action: Action): GameState {
       // İlanlar: süresi dolanlar gider, yenileri gelir
       s.listings = s.listings.filter((l) => l.expiresDay > s.day && !l.negotiationDead);
       stockListings(s, randInt(30, 50));
+
+      // Aracını satmaya galeriye gelen satıcı (aynı anda en çok 2)
+      if (s.listings.filter((l) => l.walkIn).length < 2 && chance(s.reputation > 70 ? 0.4 : 0.3)) {
+        const w = generateWalkIn(s.day, s.homeCity);
+        s.listings.push(w);
+        log(s, { text: `🚗 ${w.sellerName}, ${w.car.year} ${w.car.brand} ${w.car.model} aracını satmak için galerinize geldi.`, kind: "olay" });
+      }
 
       // Müşteriler: süresi dolan gider, yenisi gelir
       const leaving = s.customers.filter((c) => c.leavesDay <= s.day);

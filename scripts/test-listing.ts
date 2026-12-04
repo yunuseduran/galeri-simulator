@@ -1,7 +1,7 @@
 /** İlan, satış danışmanı ve gelen satıcı testleri. Çalıştırma: npm run test:listing */
 import { applyAction, migrateSave, newGameState } from "../src/game/state";
 import { dailyCustomers, generateCustomer, priceRatio } from "../src/game/customers";
-import { generateListing } from "../src/game/carFactory";
+import { generateListing, generateWalkIn } from "../src/game/carFactory";
 import { perceivedValue } from "../src/game/valuation";
 import type { Customer, GameState, OwnedCar } from "../src/types";
 
@@ -184,6 +184,53 @@ function advisorWeekly(mult: number, reps: number): number {
     assert(profitDelta === fo.askingPrice - (fo.totalSpent + fee), `kâr = ilan − (maliyet + prim) (${profitDelta})`);
     assert(!found.after.customers.some((c) => c.carId === fo.car.id), "satılan araca bakan müşteri gider");
   }
+}
+
+// ---- aracını satmaya gelen satıcı ----
+{
+  let total = 0;
+  let maxWaiting = 0;
+  const REPS = 40;
+  for (let r = 0; r < REPS; r++) {
+    let s = clone(s0);
+    s.inventory = [];
+    for (let d = 0; d < 100; d++) {
+      const before = new Set(s.listings.filter((l) => l.walkIn).map((l) => l.id));
+      s = applyAction(s, { type: "END_DAY" });
+      const now = s.listings.filter((l) => l.walkIn);
+      total += now.filter((l) => !before.has(l.id)).length;
+      maxWaiting = Math.max(maxWaiting, now.length);
+    }
+  }
+  const avg = total / REPS;
+  assert(avg >= 25 && avg <= 45, `100 günde 25-45 satıcı gelir (${avg.toFixed(1)})`);
+  assert(maxWaiting <= 2, `aynı anda en çok 2 satıcı bekler (${maxWaiting})`);
+
+  let acil = 0;
+  let honest = 0;
+  let shape = true;
+  for (let i = 0; i < 1000; i++) {
+    const w = generateWalkIn(5, 34);
+    if (!w.walkIn || w.cityPlate !== 34 || ![1, 2].includes(w.expiresDay - 5)) shape = false;
+    if (w.sellerMood === "acil") acil++;
+    if (w.honest) honest++;
+  }
+  assert(shape, "satıcı ilanı galerinin ilinde, 1-2 gün kalır");
+  assert(acil >= 350 && acil <= 650, `satıcıların yaklaşık yarısı acil (${acil}/1000)`);
+  assert(honest < 750, `gelen satıcı normal ilandan daha az dürüst (${honest}/1000)`);
+
+  const s = clone(s0);
+  s.inventory = [];
+  s.money = 50_000_000;
+  const w = generateWalkIn(s.day, s.homeCity);
+  s.listings.push(w);
+  s.currentCity = s.homeCity;
+  const b = applyAction(s, { type: "BUY", listingId: w.id, price: w.askingPrice, deliver: "nakliye" });
+  const ob = b.inventory[0];
+  assert(b.inventory.length === 1 && !ob.inTransitUntilDay && ob.totalSpent === w.askingPrice && ob.listed === false, "galerideki satıcıdan alım: nakliye yok, aynı gün galeride");
+  const away = clone(s);
+  away.currentCity = s.homeCity === 6 ? 34 : 6;
+  assert(applyAction(away, { type: "BUY", listingId: w.id, price: w.askingPrice, deliver: "nakliye" }) === away, "başka ildeyken galerideki satıcıyla anlaşılamaz");
 }
 
 console.log(process.exitCode ? "\nBAŞARISIZ" : "\nTÜM TESTLER GEÇTİ");
