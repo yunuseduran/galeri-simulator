@@ -47,11 +47,14 @@ export const SECTOR_LABELS: Record<Sector, string> = {
   insaat: "İnşaat",
 };
 
+/** Derinlik çarpanı (denge simülasyonuyla ayarlandı) */
+const LIQ = 5;
+
 const H = (key: string, name: string, emoji: string, start: number, sector: Sector, vol: number, beta: number, liquidity: number, risk: AssetDef["risk"], desc: string): AssetDef => ({
-  key, name, emoji, kind: "hisse", start, vol, drift: 0.0003, fee: 0.004, desc, sector, beta, spread: risk === "spekulatif" ? 0.012 : 0.005, liquidity, risk,
+  key, name, emoji, kind: "hisse", start, vol, drift: 0.0003, fee: 0.004, desc, sector, beta, spread: risk === "spekulatif" ? 0.012 : 0.005, liquidity: liquidity * LIQ, risk,
 });
 const K = (key: string, name: string, emoji: string, start: number, vol: number, beta: number, liquidity: number, risk: AssetDef["risk"], desc: string, meme = false): AssetDef => ({
-  key, name, emoji, kind: "kripto", start, vol, drift: meme ? -0.002 : 0, fee: 0.01, desc, beta, spread: meme ? 0.03 : risk === "spekulatif" ? 0.02 : 0.01, liquidity, risk, meme,
+  key, name, emoji, kind: "kripto", start, vol, drift: meme ? -0.002 : 0, fee: 0.01, desc, beta, spread: meme ? 0.03 : risk === "spekulatif" ? 0.02 : 0.01, liquidity: liquidity * LIQ, risk, meme,
 });
 
 export const ASSETS: AssetDef[] = [
@@ -102,7 +105,8 @@ export const MARKET = {
   carMarketPull: 0.02,
   shockP: { hisse: 0.02, kripto: 0.035 },
   shockSize: [2, 3.5] as [number, number],
-  bankruptcyP: 0.02,
+  bankruptcyP: 0.035,
+  bankruptcyBelow: 0.7,
   rugP: 0.0025,
   newsPerDay: [0.35, 0.45, 0.2] as [number, number, number],
   reliabilityP: { kesin: 0.25, guclu: 0.35, soylenti: 0.4 } as Record<Reliability, number>,
@@ -357,7 +361,7 @@ export function stepExchange(ex: ExchangeState, ctx: { day: number; carMarket: n
     let next = prev * (1 + r);
 
     // riskler: konkordato (spekülatif hisse, ayıda ve düşükken), meme sıfırlanması
-    if (a.kind === "hisse" && a.risk === "spekulatif" && reg === "ayi" && next < a.start * 0.4 && rnd() < MARKET.bankruptcyP) {
+    if (a.kind === "hisse" && a.risk === "spekulatif" && reg === "ayi" && next < a.start * MARKET.bankruptcyBelow && rnd() < MARKET.bankruptcyP) {
       next *= 1 - rangeR(rnd, 0.85, 0.95);
       out.push(`💥 ${a.emoji} ${a.name} konkordato ilan etti! Hisse çöktü.`);
     } else if (a.meme && rnd() < MARKET.rugP) {
