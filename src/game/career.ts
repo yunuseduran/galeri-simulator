@@ -1,3 +1,4 @@
+import { book } from "./finance";
 import type { GameState } from "../types";
 import { roundMoney } from "./rng";
 
@@ -66,6 +67,7 @@ export function addXp(s: GameState, amount: number): void {
     s.level += 1;
     const bonus = levelReward(s.level);
     s.money += bonus;
+    book(s, "diger", bonus);
     s.reputation = Math.min(100, s.reputation + 1);
     s.log.unshift({
       day: s.day,
@@ -133,6 +135,7 @@ export function checkMilestones(s: GameState): void {
     while (threshold !== null && value >= threshold) {
       const reward = tierReward(tier);
       s.money += reward.money;
+      book(s, "diger", reward.money);
       s.log.unshift({
         day: s.day,
         text: `🎖️ BAŞARIM: ${def.emoji} ${def.name} ${romanTier(tier + 1)} (${threshold.toLocaleString("tr-TR")} ${def.unit}) — Ödül: ${reward.money.toLocaleString("tr-TR")} ₺ + ${reward.xp} XP`,

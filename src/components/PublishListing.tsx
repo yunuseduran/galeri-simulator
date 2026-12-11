@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { useState } from "react";
 import type { OwnedCar } from "../types";
 import { fmtMoney, useGame } from "../game/state";
@@ -95,14 +96,14 @@ export function PublishListing({ owned, onClose }: { owned: OwnedCar; onClose: (
         <button onClick={onClose}>Vazgeç</button>
         <button
           className="primary"
-          disabled={price <= 0 || (cost > 0 && state.money < cost)}
+          disabled={price <= 0 || (!canSpend(state, cost))}
           onClick={() => {
             sfx.click();
             dispatch({ type: "PUBLISH_LISTING", carId: car.id, price, photo, boost });
             onClose();
           }}
         >
-          {cost > 0 && state.money < cost
+          {!canSpend(state, cost)
             ? "Kasada para yetmiyor"
             : `${owned.listed ? "Güncelle" : "Yayınla"}${cost > 0 ? ` (${fmtMoney(cost)})` : ""}`}
         </button>

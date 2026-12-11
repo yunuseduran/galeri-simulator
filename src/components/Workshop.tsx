@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { COSMETIC_LABELS, PART_KEYS, PART_LABELS, STAFF_DEFS, isAvailable, type Cosmetics } from "../types";
 import {
   adjustJob,
@@ -104,7 +105,7 @@ export function Workshop() {
                       </div>
                       <button
                         className="small"
-                        disabled={car.parts[k] >= 90 || queued || state.money < job.cost}
+                        disabled={car.parts[k] >= 90 || queued || !canSpend(state, job.cost)}
                         onClick={() => {
                           sfx.wrench();
                           dispatch({ type: "START_JOB", carId: car.id, job });
@@ -128,7 +129,7 @@ export function Workshop() {
                           <span style={{ fontSize: 13, color: "var(--red)" }}>⚠️ {f.label}</span>
                           <button
                             className="small"
-                            disabled={!job || queued || state.money < (job?.cost ?? 0)}
+                            disabled={!job || queued || !canSpend(state, (job?.cost ?? 0))}
                             onClick={() => {
                               if (!job) return;
                               sfx.wrench();
@@ -155,7 +156,7 @@ export function Workshop() {
                     disabled={
                       car.cleanliness >= 95 ||
                       state.jobs.some((j) => j.carId === car.id && j.type === "clean") ||
-                      state.money < adjustJob(state, cleanJob(car)).cost
+                      !canSpend(state, adjustJob(state, cleanJob(car)).cost)
                     }
                     onClick={() => {
                       sfx.wrench();
@@ -182,7 +183,7 @@ export function Workshop() {
                       </span>
                       <button
                         className="small"
-                        disabled={car.cosmetics[k] || queued || state.money < job.cost}
+                        disabled={car.cosmetics[k] || queued || !canSpend(state, job.cost)}
                         onClick={() => {
                           sfx.wrench();
                           dispatch({ type: "START_JOB", carId: car.id, job });

@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { useEffect, useRef, useState } from "react";
 import type { Car } from "../types";
 import { cityByPlate, roadDistance } from "../data/cities";
@@ -60,7 +61,7 @@ export function AuctionBanner() {
           ) : (
             <button
               className="primary"
-              disabled={state.money < cost}
+              disabled={!canSpend(state, cost)}
               onClick={() => {
                 sfx.travel();
                 dispatch({ type: "TRAVEL", plate: a.cityPlate });

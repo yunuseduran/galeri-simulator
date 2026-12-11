@@ -415,7 +415,7 @@ export interface Loan {
   takenDay: number;
 }
 
-export type StaffRole = "usta" | "danisman" | "detayci" | "avukat";
+export type StaffRole = "usta" | "danisman" | "detayci" | "avukat" | "muhasebeci";
 
 export interface Staff {
   id: string;
@@ -453,6 +453,12 @@ export const STAFF_DEFS: Record<
     weeklySalary: 35000,
     desc: "Hukuki sorgu ve dava ücretleri yarıya iner, davalar daha çok kazanılır, senet tahsilatı ve kira hasarında koruma sağlar.",
   },
+  muhasebeci: {
+    label: "Muhasebeci",
+    emoji: "🧮",
+    weeklySalary: 18000,
+    desc: "Aylık vergini %30 azaltır ve son günde kasada para varsa kendisi öder.",
+  },
 };
 
 export interface Auction {
@@ -478,6 +484,38 @@ export interface Rival {
   reputation: number;
   /** Dünkü kâr/zarar (lig tablosunda trend için) */
   lastDelta: number;
+}
+
+export type FinanceCat = "satis" | "alim" | "masraf" | "dukkan" | "yatirim" | "sabit" | "kredi" | "vergi" | "diger";
+
+export interface BusinessCard {
+  limit: number;
+  /** Küçük masraflar kartla ödensin mi */
+  on: boolean;
+  /** Bu dönem harcanan */
+  spent: number;
+  /** Geçen dönemden faiziyle devreden */
+  carry: number;
+  /** fresh: ekstrenin yeni harcama kısmı (puan buna verilir) */
+  statement: { amount: number; paid: number; dueDay: number; fresh: number } | null;
+  locked: boolean;
+}
+
+export interface Deposit {
+  id: string;
+  amount: number;
+  rate: number;
+  startDay: number;
+  endDay: number;
+}
+
+export type TaxiKind = "servis" | "minibus" | "taksi";
+
+export interface Taxi {
+  id: string;
+  kind: TaxiKind;
+  boughtPrice: number;
+  value: number;
 }
 
 export interface GameState {
@@ -518,6 +556,16 @@ export interface GameState {
   /** Bugünkü oto pazarı tezgâhı */
   bazaar: { day: number; buyers: BazaarBuyer[]; sold: number; income: number } | null;
   lastBazaarWeek: number;
+  /** Ticari kart (yoksa null) */
+  card: BusinessCard | null;
+  /** Bu ayın araç kârı ve ödenecek vergi */
+  tax: { monthProfit: number; due: { amount: number; base: number; dueDay: number } | null };
+  /** Aylık gelir-gider dökümü */
+  finance: { month: number; cur: Partial<Record<FinanceCat, number>>; prev: Partial<Record<FinanceCat, number>> };
+  deposits: Deposit[];
+  taxis: Taxi[];
+  /** Taksi/hat plakalarının piyasa fiyatı */
+  taxiPrices: Record<TaxiKind, number>;
   log: LogEntry[];
   stats: {
     carsBought: number;

@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { useState } from "react";
 import type { OwnedCar } from "../types";
 import { isAvailable } from "../types";
@@ -51,7 +52,7 @@ export function PlateSlot({ owned }: { owned: OwnedCar }) {
         </span>
         {car.plate && (
           <button
-            disabled={!free || bookFull || state.money < PLATE_DETACH_FEE}
+            disabled={!free || bookFull || !canSpend(state, PLATE_DETACH_FEE)}
             onClick={() => dispatch({ type: "PLATE_DETACH", carId: car.id })}
           >
             {bookFull ? "Defter dolu" : `Sök (${fmtMoney(PLATE_DETACH_FEE)})`}
@@ -111,7 +112,7 @@ export function Notary() {
             </div>
             <button
               className="primary"
-              disabled={full || state.money < p.price}
+              disabled={full || !canSpend(state, p.price)}
               onClick={() => {
                 sfx.cash();
                 dispatch({ type: "PLATE_BUY", offerId: p.id });
@@ -152,7 +153,7 @@ export function Notary() {
           <PlateView plate={{ city, letters: letters || "ABC", digits: digits || "12" }} special={typed && !error} />
           <button
             className="primary"
-            disabled={!price || full || state.money < price}
+            disabled={!price || full || !canSpend(state, price)}
             onClick={() => {
               sfx.cash();
               dispatch({ type: "PLATE_CUSTOM", ...draft });

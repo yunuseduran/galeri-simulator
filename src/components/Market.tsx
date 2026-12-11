@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { useDeferredValue, useMemo, useState } from "react";
 import type { Listing } from "../types";
 import { cityByPlate, roadDistance } from "../data/cities";
@@ -396,7 +397,7 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
             </span>
             <button
               className="primary"
-              disabled={state.money < travelCost}
+              disabled={!canSpend(state, travelCost)}
               onClick={() => dispatch({ type: "TRAVEL", plate: listing.cityPlate })}
             >
               🚗 Yola Çık: {city.name}
@@ -409,13 +410,13 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
         <>
           <div className="row" style={{ marginBottom: 10 }}>
             <button
-              disabled={listing.expertised || state.money < expCost}
+              disabled={listing.expertised || !canSpend(state, expCost)}
               onClick={() => dispatch({ type: "EXPERTISE", listingId: listing.id })}
             >
               🔍 Ekspertiz ({fmtMoney(expCost)}, 1 saat)
             </button>
             {!listing.bazaar && <button
-              disabled={listing.legalChecked || state.money < legalCost(state, LEGAL_CHECK_COST)}
+              disabled={listing.legalChecked || !canSpend(state, legalCost(state, LEGAL_CHECK_COST))}
               onClick={() => dispatch({ type: "LEGAL_CHECK", listingId: listing.id })}
             >
               ⚖️ Hukuki Sorgu ({fmtMoney(legalCost(state, LEGAL_CHECK_COST))})

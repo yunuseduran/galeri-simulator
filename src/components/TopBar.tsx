@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { useEffect, useRef, useState } from "react";
 import { CITIES, cityByPlate, roadDistance } from "../data/cities";
 import { fmtMoney, travelCostFor, travelHours, useGame } from "../game/state";
@@ -326,7 +327,7 @@ export function TopBar() {
                   </span>
                   <button
                     className="primary"
-                    disabled={state.money < cost}
+                    disabled={!canSpend(state, cost)}
                     onClick={() => {
                       sfx.travel();
                       dispatch({ type: "TRAVEL", plate: selCity });
@@ -372,7 +373,7 @@ export function TopBar() {
                       {c.plate !== state.currentCity && (
                         <button
                           className="small"
-                          disabled={state.money < cost}
+                          disabled={!canSpend(state, cost)}
                           onClick={() => {
                             sfx.travel();
                             dispatch({ type: "TRAVEL", plate: c.plate });

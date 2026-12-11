@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useReducer } from "react";
 import type {
   Car,
+  BusinessCard,
   Cosmetics,
   Customer,
   Difficulty,
@@ -11,6 +12,7 @@ import type {
   OwnedCar,
   PartKey,
   StaffRole,
+  TaxiKind,
   WorkshopJob,
 } from "../types";
 import { COSMETIC_LABELS, LEGAL_LABELS, PART_LABELS, STAFF_DEFS, isAvailable } from "../types";
@@ -65,6 +67,22 @@ import {
 } from "./cases";
 import type { HearingResult } from "./cases";
 import { DANISMAN_BASE, danismanSaleChance } from "./advisor";
+import {
+  book,
+  cardBlock,
+  cardLimit,
+  ensureFinance,
+  financeDayEnd,
+  openDeposit,
+  payCard,
+  payTax,
+  rollFinance,
+  settleBooks,
+  spend,
+  TAXI_DEFS,
+  TAXI_MAX,
+  taxiSalePrice,
+} from "./finance";
 import { BOOST_DAYS, boostCost, photoCost } from "./listingPlan";
 import { dropPrices, MAX_FAVS } from "./listingSearch";
 import {
@@ -147,6 +165,14 @@ export type Action =
   | { type: "PLATE_CUSTOM"; city: number; letters: string; digits: string }
   | { type: "PLATE_ATTACH"; plateId: string; carId: string }
   | { type: "PLATE_DETACH"; carId: string }
+  | { type: "CARD_APPLY" }
+  | { type: "CARD_TOGGLE" }
+  | { type: "CARD_PAY"; amount: number }
+  | { type: "TAX_PAY" }
+  | { type: "DEPOSIT_OPEN"; amount: number; days: 7 | 14 | 28 }
+  | { type: "DEPOSIT_BREAK"; id: string }
+  | { type: "TAXI_BUY"; kind: TaxiKind }
+  | { type: "TAXI_SELL"; id: string }
   | { type: "BAZAAR_OPEN"; carIds: string[] }
   | { type: "BAZAAR_SELL"; buyerId: string }
   | { type: "BAZAAR_ASK"; buyerId: string }
@@ -279,6 +305,12 @@ export function newGameState(
     plateOffers: null,
     bazaar: null,
     lastBazaarWeek: -1,
+    card: null,
+    tax: { monthProfit: 0, due: null },
+    finance: { month: 0, cur: {}, prev: {} },
+    deposits: [],
+    taxis: [],
+    taxiPrices: { servis: TAXI_DEFS.servis.base, minibus: TAXI_DEFS.minibus.base, taksi: TAXI_DEFS.taksi.base },
     log: [
       {
         day: 1,
@@ -340,6 +372,12 @@ const emptyState: GameState = {
   plateOffers: null,
   bazaar: null,
   lastBazaarWeek: -1,
+  card: null,
+  tax: { monthProfit: 0, due: null },
+  finance: { month: 0, cur: {}, prev: {} },
+  deposits: [],
+  taxis: [],
+  taxiPrices: { servis: TAXI_DEFS.servis.base, minibus: TAXI_DEFS.minibus.base, taksi: TAXI_DEFS.taksi.base },
   log: [],
   stats: {
     carsBought: 0,
@@ -568,7 +606,23 @@ export function applyAction(state: GameState, action: Action): GameState {
   return reducer(state, action);
 }
 
+const NO_BOOKS = new Set(["NEW_GAME", "RESET", "LOAD_SAVE"]);
+
+/** Oyun mantığı + her eylemde para dökümü ve vergi matrahı */
 function reducer(state: GameState, action: Action): GameState {
+  const next = reduce(state, action);
+  if (next !== state && !NO_BOOKS.has(action.type)) settleBooks(state, next, action.type);
+  return next;
+}
+
+/** Küçük masraf: kart açıksa karttan. Deftere yazılacak alanları döner; ödenemezse null. */
+function charge(s: GameState, cost: number): { pre: string; amount?: number } | null {
+  const by = spend(s, cost);
+  if (!by) return null;
+  return by === "kart" ? { pre: `💳 ${fmtMoney(cost)} kartla · ` } : { pre: "", amount: cost > 0 ? -cost : undefined };
+}
+
+function reduce(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "NEW_GAME":
       return newGameState(action.playerName, action.galleryName, action.homeCity, "normal");
@@ -584,9 +638,9 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const km = roadDistance(s.currentCity, action.plate);
       const cost = travelCostFor(km, s.level, travelCostMultiplier(s));
-      if (s.money < cost) return state;
+      const paid = charge(s, cost);
+      if (!paid) return state;
       const h = travelHours(km);
-      s.money -= cost;
       s.hour = Math.min(24, s.hour + h);
       s.currentCity = action.plate;
       s.stats.kmTraveled += km;
@@ -594,8 +648,8 @@ function reducer(state: GameState, action: Action): GameState {
         s.stats.citiesVisited.push(action.plate);
       }
       log(s, {
-        text: `🚗 ${km} km yol gidildi (${h} saat). Yol masrafı düşüldü.`,
-        amount: -cost,
+        text: `${paid.pre}🚗 ${km} km yol gidildi (${h} saat). Yol masrafı düşüldü.`,
+        amount: paid.amount,
         kind: "gider",
       });
       addXp(s, 5);
@@ -607,8 +661,9 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const l = s.listings.find((x) => x.id === action.listingId);
       const cost = expertiseCostFor(state.level);
-      if (!l || l.expertised || s.money < cost) return state;
-      s.money -= cost;
+      if (!l || l.expertised) return state;
+      const paid = charge(s, cost);
+      if (!paid) return state;
       s.hour = Math.min(24, s.hour + 1);
       addXp(s, 5);
       l.expertised = true;
@@ -624,10 +679,11 @@ function reducer(state: GameState, action: Action): GameState {
       l.car.knownFaults = [...l.car.knownFaults, ...found];
       log(s, {
         text:
-          found.length > 0
+          paid.pre +
+          (found.length > 0
             ? `🔍 Ekspertiz: ${l.car.brand} ${l.car.model} aracında ${found.length} sorun tespit edildi!`
-            : `🔍 Ekspertiz: ${l.car.brand} ${l.car.model} temiz çıktı.`,
-        amount: -cost,
+            : `🔍 Ekspertiz: ${l.car.brand} ${l.car.model} temiz çıktı.`),
+        amount: paid.amount,
         kind: "gider",
       });
       return s;
@@ -798,8 +854,8 @@ function reducer(state: GameState, action: Action): GameState {
       const photo = action.photo && !o.photo;
       const boost = action.boost && (o.boostUntil ?? 0) <= s.day;
       const cost = (photo ? photoCost(value) : 0) + (boost ? boostCost(value) : 0);
-      if (cost > 0 && s.money < cost) return state;
-      s.money -= cost;
+      const paid = charge(s, cost);
+      if (!paid) return state;
       o.totalSpent += cost;
       o.askingPrice = price;
       o.listed = true;
@@ -808,7 +864,7 @@ function reducer(state: GameState, action: Action): GameState {
       s.customers = s.customers.map((c) => (c.carId === o.car.id ? clampToAsk(c, price) : c));
       if (cost > 0) {
         const extras = [photo && "profesyonel fotoğraf", boost && `${BOOST_DAYS} gün öne çıkarma`].filter(Boolean).join(" ve ");
-        log(s, { text: `📢 ${o.car.brand} ${o.car.model} ilanı için ${extras} alındı.`, amount: -cost, kind: "gider" });
+        log(s, { text: `${paid.pre}📢 ${o.car.brand} ${o.car.model} ilanı için ${extras} alındı.`, amount: paid.amount, kind: "gider" });
       }
       return s;
     }
@@ -825,11 +881,12 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const items = s.plateOffers?.items ?? [];
       const p = items.find((x) => x.id === action.offerId);
-      if (!p || s.money < p.price || s.plates.length >= PLATE_BOOK_MAX || ownsPlate(s, p)) return state;
-      s.money -= p.price;
+      if (!p || s.plates.length >= PLATE_BOOK_MAX || ownsPlate(s, p)) return state;
+      const paid = charge(s, p.price);
+      if (!paid) return state;
       s.plates.push(makePlate(p, p.price));
       s.plateOffers = { ...s.plateOffers!, items: items.filter((x) => x.id !== p.id) };
-      log(s, { text: `🔖 Noterden ${plateLabel(p)} plakası alındı.`, amount: -p.price, kind: "gider" });
+      log(s, { text: `${paid.pre}🔖 Noterden ${plateLabel(p)} plakası alındı.`, amount: paid.amount, kind: "gider" });
       return s;
     }
 
@@ -838,10 +895,10 @@ function reducer(state: GameState, action: Action): GameState {
       const p = { city: action.city, letters: action.letters, digits: action.digits };
       if (validatePlate(p) || ownsPlate(s, p) || s.plates.length >= PLATE_BOOK_MAX) return state;
       const price = customPlatePrice(p);
-      if (s.money < price) return state;
-      s.money -= price;
+      const paid = charge(s, price);
+      if (!paid) return state;
       s.plates.push(makePlate(p, price));
-      log(s, { text: `🔖 Kendi plakanı çıkarttın: ${plateLabel(p)}.`, amount: -price, kind: "gider" });
+      log(s, { text: `${paid.pre}🔖 Kendi plakanı çıkarttın: ${plateLabel(p)}.`, amount: paid.amount, kind: "gider" });
       return s;
     }
 
@@ -861,12 +918,84 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const o = s.inventory.find((x) => x.car.id === action.carId);
       const p = o?.car.plate;
-      if (!o || !p || !isAvailable(o, s.day) || s.plates.length >= PLATE_BOOK_MAX || s.money < PLATE_DETACH_FEE) return state;
-      s.money -= PLATE_DETACH_FEE;
+      if (!o || !p || !isAvailable(o, s.day) || s.plates.length >= PLATE_BOOK_MAX) return state;
+      const paid = charge(s, PLATE_DETACH_FEE);
+      if (!paid) return state;
       o.totalSpent -= p.cost;
       o.car.plate = undefined;
       s.plates.push(p);
-      log(s, { text: `🔖 ${plateLabel(p)} plakası söküldü, deftere kondu.`, amount: -PLATE_DETACH_FEE, kind: "gider" });
+      log(s, { text: `${paid.pre}🔖 ${plateLabel(p)} plakası söküldü, deftere kondu.`, amount: paid.amount, kind: "gider" });
+      return s;
+    }
+
+    case "CARD_APPLY": {
+      if (state.card || cardBlock(state)) return state;
+      const s = clone(state);
+      const card: BusinessCard = { limit: cardLimit(s), on: true, spent: 0, carry: 0, statement: null, locked: false };
+      s.card = card;
+      log(s, { text: `💳 Ticari kartın onaylandı! Limit: ${fmtMoney(card.limit)}.`, kind: "olay" });
+      return s;
+    }
+
+    case "CARD_TOGGLE": {
+      if (!state.card) return state;
+      const s = clone(state);
+      s.card!.on = !s.card!.on;
+      return s;
+    }
+
+    case "CARD_PAY": {
+      const s = clone(state);
+      const paid = payCard(s, action.amount);
+      if (paid <= 0) return state;
+      log(s, { text: "💳 Kart borcu ödendi.", amount: s.money - state.money, kind: "gider" });
+      return s;
+    }
+
+    case "TAX_PAY": {
+      const s = clone(state);
+      if (!payTax(s)) return state;
+      log(s, { text: "🧾 Vergi ödendi.", amount: s.money - state.money, kind: "gider" });
+      return s;
+    }
+
+    case "DEPOSIT_OPEN": {
+      const s = clone(state);
+      if (!openDeposit(s, action.amount, action.days)) return state;
+      log(s, { text: `🏦 ${action.days} günlük mevduat açıldı.`, amount: s.money - state.money, kind: "gider" });
+      return s;
+    }
+
+    case "DEPOSIT_BREAK": {
+      const s = clone(state);
+      const d = s.deposits.find((x) => x.id === action.id);
+      if (!d) return state;
+      s.deposits = s.deposits.filter((x) => x.id !== d.id);
+      s.money += d.amount;
+      log(s, { text: "🏦 Mevduat erken bozuldu; faiz yandı.", amount: d.amount, kind: "info" });
+      return s;
+    }
+
+    case "TAXI_BUY": {
+      const s = clone(state);
+      const def = TAXI_DEFS[action.kind];
+      const price = s.taxiPrices[action.kind];
+      if (!def || s.taxis.length >= TAXI_MAX || s.money < price) return state;
+      s.money -= price;
+      s.taxis.push({ id: uid("tks"), kind: action.kind, boughtPrice: price, value: price });
+      log(s, { text: `${def.emoji} ${def.name} alındı.`, amount: -price, kind: "gider" });
+      return s;
+    }
+
+    case "TAXI_SELL": {
+      const s = clone(state);
+      const t = s.taxis.find((x) => x.id === action.id);
+      if (!t) return state;
+      const got = taxiSalePrice(t.value);
+      s.taxis = s.taxis.filter((x) => x.id !== t.id);
+      s.money += got;
+      s.stats.exchangeProfit = (s.stats.exchangeProfit ?? 0) + got - t.boughtPrice;
+      log(s, { text: `${TAXI_DEFS[t.kind].emoji} ${TAXI_DEFS[t.kind].name} satıldı.`, amount: got, kind: got >= t.boughtPrice ? "gelir" : "uyari" });
       return s;
     }
 
@@ -876,17 +1005,18 @@ function reducer(state: GameState, action: Action): GameState {
       const ids = [...new Set(action.carIds)];
       const stall = s.inventory.filter((o) => ids.includes(o.car.id));
       const fee = ids.length * BAZAAR_FEE;
-      if (ids.length > BAZAAR_MAX_CARS || stall.length !== ids.length || (fee > 0 && s.money < fee)) return state;
+      if (ids.length > BAZAAR_MAX_CARS || stall.length !== ids.length) return state;
       if (stall.some((o) => stallBlock(s, o))) return state;
-      s.money -= fee;
+      const paid = charge(s, fee);
+      if (!paid) return state;
       for (const o of stall) o.totalSpent += BAZAAR_FEE;
       s.hour = BAZAAR_END_HOUR;
       s.lastBazaarWeek = weekOf(s.day);
       s.bazaar = { day: s.day, buyers: makeBuyers(s, stall), sold: 0, income: 0 };
       s.listings = [...s.listings.filter((l) => !l.bazaar), ...bazaarListings(s)];
       log(s, {
-        text: fee > 0 ? `🏪 Oto pazarında ${ids.length} araçlık tezgâh açtın.` : "🏪 Oto pazarını gezmeye çıktın.",
-        amount: fee > 0 ? -fee : undefined,
+        text: fee > 0 ? `${paid.pre}🏪 Oto pazarında ${ids.length} araçlık tezgâh açtın.` : "🏪 Oto pazarını gezmeye çıktın.",
+        amount: paid.amount,
         kind: fee > 0 ? "gider" : "info",
       });
       return s;
@@ -923,7 +1053,7 @@ function reducer(state: GameState, action: Action): GameState {
     case "START_JOB": {
       const s = clone(state);
       const o = s.inventory.find((x) => x.car.id === action.carId);
-      if (!o || s.money < action.job.cost) return state;
+      if (!o) return state;
       // Aynı araçta aynı iş zaten kuyruktaysa engelle
       const dup = s.jobs.some(
         (j) =>
@@ -934,11 +1064,12 @@ function reducer(state: GameState, action: Action): GameState {
           j.faultId === action.job.faultId
       );
       if (dup) return state;
-      s.money -= action.job.cost;
+      const paid = charge(s, action.job.cost);
+      if (!paid) return state;
       s.jobs.push({ id: uid("job"), carId: action.carId, ...action.job });
       log(s, {
-        text: `🔧 Atölye işi başladı: ${o.car.brand} ${o.car.model} — ${action.job.label}`,
-        amount: -action.job.cost,
+        text: `${paid.pre}🔧 Atölye işi başladı: ${o.car.brand} ${o.car.model} — ${action.job.label}`,
+        amount: paid.amount,
         kind: "gider",
       });
       return s;
@@ -964,15 +1095,18 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       const l = s.listings.find((x) => x.id === action.listingId);
       const cost = legalCost(s, LEGAL_CHECK_COST);
-      if (!l || l.legalChecked || s.money < cost) return state;
-      s.money -= cost;
+      if (!l || l.legalChecked) return state;
+      const paid = charge(s, cost);
+      if (!paid) return state;
       l.legalChecked = true;
       addXp(s, 5);
       log(s, {
-        text: l.legal
-          ? `⚖️ Hukuki sorgu: ${l.car.brand} ${l.car.model} — ${LEGAL_LABELS[l.legal]}! Almadan önce düşünün.`
-          : `⚖️ Hukuki sorgu: ${l.car.brand} ${l.car.model} temiz çıktı.`,
-        amount: -cost,
+        text:
+          paid.pre +
+          (l.legal
+            ? `⚖️ Hukuki sorgu: ${l.car.brand} ${l.car.model} — ${LEGAL_LABELS[l.legal]}! Almadan önce düşünün.`
+            : `⚖️ Hukuki sorgu: ${l.car.brand} ${l.car.model} temiz çıktı.`),
+        amount: paid.amount,
         kind: l.legal ? "uyari" : "gider",
       });
       return s;
@@ -1426,12 +1560,17 @@ function reducer(state: GameState, action: Action): GameState {
       const s = clone(state);
       s.day += 1;
       s.hour = 8;
+      rollFinance(s);
+
+      // Vergi, kart ekstresi, mevduat ve plaka kiraları (geçen ayın kârıyla)
+      financeDayEnd(s, (text, amount, kind = "info") => log(s, { text, amount, kind }));
 
       // Haftalık gider (kira + maaşlar)
       if (s.day % 7 === 1 && s.day > 1) {
         const exp = weeklyExpense(s);
         const salaries = s.staff.reduce((sum, st) => sum + st.weeklySalary, 0);
         s.money -= exp + salaries;
+        book(s, "sabit", -(exp + salaries));
         log(s, {
           text: salaries > 0 ? "🏠 Haftalık kira, giderler ve maaşlar ödendi." : "🏠 Haftalık kira ve giderler ödendi.",
           amount: -(exp + salaries),
@@ -1470,6 +1609,7 @@ function reducer(state: GameState, action: Action): GameState {
       }
       if (rentIncome > 0) {
         s.money += rentIncome;
+        book(s, "dukkan", rentIncome);
         log(s, { text: "🔑 Kiradaki araçlardan günlük kira geliri tahsil edildi.", amount: rentIncome, kind: "gelir" });
       }
 
@@ -1510,6 +1650,7 @@ function reducer(state: GameState, action: Action): GameState {
           n.missed = 0;
           n.nextDueDay = s.day + n.intervalDays;
           s.money += amt;
+          book(s, "satis", amt);
           s.stats.totalProfit += amt * (1 - n.principalRatio);
           if (n.remaining <= 0) {
             n.status = "tamam";
@@ -1560,6 +1701,7 @@ function reducer(state: GameState, action: Action): GameState {
       const shopIncome = dailyFacilityIncome(s);
       if (shopIncome > 0) {
         s.money += shopIncome;
+        book(s, "dukkan", shopIncome);
         log(s, {
           text: "🏪 Tesisteki dükkanlar günlük ciroyu kasaya devretti.",
           amount: shopIncome,
@@ -1576,6 +1718,7 @@ function reducer(state: GameState, action: Action): GameState {
           totalPay += pay;
         }
         s.money -= totalPay;
+        book(s, "kredi", -totalPay);
         log(s, { text: "🏦 Günlük kredi taksitleri ödendi.", amount: -totalPay, kind: "gider" });
         const finished = s.loans.filter((l) => l.remaining <= 0);
         for (const l of finished) {
@@ -1667,7 +1810,11 @@ function reducer(state: GameState, action: Action): GameState {
         (c) => c.leavesDay > s.day && s.inventory.some((o) => o.car.id === c.carId)
       );
       // Danışman: ilandaki makul fiyatlı bir aracı ilan fiyatından satar (müşteri gelişinden önce)
+      const cashBefore = s.money;
+      const bookedBefore = s.finance.cur.diger ?? 0;
       advisorSale(s);
+      // danışman satışı (ödül ve seviye primleri ayrı yazıldı)
+      book(s, "satis", s.money - cashBefore - ((s.finance.cur.diger ?? 0) - bookedBefore));
       const fresh = dailyCustomers(s);
       s.customers.push(...fresh);
       if (fresh.length > 0) {
@@ -1787,6 +1934,7 @@ export function migrateSave(parsed: GameState): GameState | null {
     parsed.lastBazaarWeek = parsed.lastBazaarWeek ?? -1;
     parsed.plateOffers = parsed.plateOffers ?? null;
     ensurePlates(parsed);
+    ensureFinance(parsed);
     refreshExportOffers(parsed);
     // Eski kayıtlarda her ile en az MIN_PER_CITY ilan olsun
     stockListings(parsed, 40);

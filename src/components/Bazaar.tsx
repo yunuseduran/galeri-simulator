@@ -1,3 +1,4 @@
+import { canSpend } from "../game/finance";
 import { useState } from "react";
 import type { Listing } from "../types";
 import { fmtMoney, useGame } from "../game/state";
@@ -78,7 +79,7 @@ function Setup() {
       <button
         className="primary"
         style={{ width: "100%", minHeight: 44, marginTop: 10 }}
-        disabled={fee > 0 && state.money < fee}
+        disabled={!canSpend(state, fee)}
         onClick={() => {
           sfx.click();
           dispatch({ type: "BAZAAR_OPEN", carIds: sel });
