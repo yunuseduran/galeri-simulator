@@ -88,7 +88,7 @@ function PropertyCard({ p }: { p: Property }) {
   const rent = weeklyRent(p);
   const net = netSale(p.value);
   return (
-    <div className={`card fin-card${p.kind === "arsa" || p.kind === "insaat" ? " wide" : ""}`}>
+    <div className={`card fin-card${p.kind !== "daire" && p.kind !== "dukkan" ? " wide" : ""}`}>
       <div className="row between">
         <strong>
           {info.emoji} {info.label} · {cityByPlate(p.city).name}
@@ -144,7 +144,9 @@ function LandOptions({ p }: { p: Property }) {
       {fresh && (
         <div className="fin-cols three">
           {fresh.map((o) => (
-            <button key={o.id} className="fin-pick" onClick={() => dispatch({ type: "CONTRACT", id: p.id, offerId: o.id })}>
+            <button key={o.id} className="fin-pick" onClick={() => {
+                if (confirm(`${o.name} ile anlaşılsın mı? Arsana inşaat başlar, vazgeçilmez.`)) dispatch({ type: "CONTRACT", id: p.id, offerId: o.id });
+              }}>
               <strong>{o.name}</strong>
               <small>
                 Sana {Math.max(1, Math.round((p.flats ?? 1) * o.share))} daire (%{Math.round(o.share * 100)})
