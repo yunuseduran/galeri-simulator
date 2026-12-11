@@ -85,7 +85,7 @@ export function Market() {
 
   return (
     <div className="subview">
-      <div className="card" style={{ padding: 8, marginBottom: 12 }}>
+      <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <MarketScene />
       </div>
       <AuctionBanner />

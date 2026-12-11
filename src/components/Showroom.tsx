@@ -19,7 +19,7 @@ export function Showroom() {
 
   return (
     <div>
-      <div className="card" style={{ padding: 8, marginBottom: 12 }}>
+      <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <ShowroomScene />
       </div>
       <div className="row between" style={{ marginBottom: 12 }}>

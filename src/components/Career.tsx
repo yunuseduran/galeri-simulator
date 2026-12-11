@@ -18,7 +18,7 @@ export function Career() {
 
   return (
     <div>
-      <div className="card" style={{ padding: 8, marginBottom: 12 }}>
+      <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <CareerScene />
       </div>
       {/* Seviye kartı */}

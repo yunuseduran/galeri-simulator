@@ -23,7 +23,7 @@ export function Workshop() {
 
   return (
     <div>
-      <div className="card" style={{ padding: 8, marginBottom: 12 }}>
+      <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <WorkshopScene />
       </div>
       {atolyeLvl === 0 && (

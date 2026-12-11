@@ -9,7 +9,7 @@ export function Office() {
 
   return (
     <div>
-      <div className="card" style={{ padding: 8, marginBottom: 12 }}>
+      <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <OfficeScene />
       </div>
       <div className="section-title">🏦 Banka</div>

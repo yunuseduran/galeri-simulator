@@ -807,9 +807,15 @@ select:focus {
 }
 .hud-btn .badge {
   position: absolute;
-  top: -4px;
-  right: -2px;
+  top: 1px;
+  right: 1px;
   margin-left: 0;
+  padding: 0 5px;
+  border-radius: 99px;
+  color: #fff;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 700;
 }
 
 .panel-overlay {
@@ -1762,6 +1768,27 @@ table.city-table th {
 
 /* ---- Yatay telefon ---- */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 560px) {
+  /* panel tepesindeki süs sahnesi alçak ekranı kaplıyordu */
+  .scene-banner {
+    display: none;
+  }
+  /* giriş ve yeni oyun: başlık alçak ekranı yemesin */
+  .newgame {
+    margin: 8px auto 16px;
+  }
+  .newgame .logo {
+    width: 44px;
+    height: 44px;
+    margin-bottom: 2px;
+  }
+  .newgame h1 {
+    font-size: 20px;
+    margin-bottom: 2px;
+  }
+  .newgame .tagline {
+    font-size: 13px;
+    margin: 0 0 8px;
+  }
   .screen-overlay {
     padding: 4px 6px;
     padding-top: calc(max(6px, env(safe-area-inset-top)) + 52px);

@@ -164,7 +164,7 @@ export function League() {
 
   return (
     <div>
-      <div className="card" style={{ padding: 8, marginBottom: 12 }}>
+      <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <LeagueScene />
       </div>
       <div className="league-tabs">
