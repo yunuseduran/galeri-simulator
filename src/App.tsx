@@ -36,7 +36,7 @@ const PANEL_TITLES: Record<PanelKey, string> = {
   musteri: "🧑‍🤝‍🧑 Müşteriler",
   ofis: "🏦 Ofis",
   avukat: "⚖️ Hukuk Bürosu",
-  borsa: "📈 Borsa & Kripto",
+  borsa: "📈 Yatırımlar",
   ihracat: "🚢 İhracat Ofisi",
   lig: "🏆 Lig",
   kariyer: "🎖️ Kariyer",
@@ -173,6 +173,7 @@ export default function App() {
     );
   }
 
+  const unpaid = (state.tax.due ? 1 : 0) + (state.card?.statement ? 1 : 0);
   const jobCount = state.jobs.length;
   const customerCount = state.customers.length;
 
@@ -229,8 +230,9 @@ export default function App() {
       key: "ofis",
       emoji: "🏦",
       label: "Ofis",
-      badge: state.loans.length > 0 ? String(state.loans.length) : undefined,
-      badgeBg: "var(--accent)",
+      // ödenecek vergi ve kart ekstresi; yoksa kredi sayısı
+      badge: unpaid > 0 ? "Öde" : state.loans.length > 0 ? String(state.loans.length) : undefined,
+      badgeBg: unpaid > 0 ? "var(--red)" : "var(--accent)",
     },
     {
       key: "avukat",
@@ -249,7 +251,7 @@ export default function App() {
       })(),
       badgeBg: "var(--red)",
     },
-    { key: "borsa", emoji: "📈", label: "Borsa" },
+    { key: "borsa", emoji: "📈", label: "Yatırım" },
     {
       key: "ihracat",
       emoji: "🚢",

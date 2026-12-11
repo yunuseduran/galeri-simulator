@@ -14,9 +14,17 @@ import {
 import { fmtMoney, useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import type { MarketNews } from "../types";
+import { DepositTab, InvestSummary, TaxiTab } from "./Finance";
 import { MoneyInput } from "./ui";
 
 const KIND_LABEL: Record<AssetKind, string> = { hisse: "📊 Hisse", kripto: "🪙 Kripto", doviz: "💱 Döviz & Altın" };
+type Tab = AssetKind | "ozet" | "mevduat" | "taksi";
+const TAB_LABEL: Record<Tab, string> = {
+  ozet: "📋 Özet",
+  ...KIND_LABEL,
+  mevduat: "🏦 Mevduat",
+  taksi: "🚕 Taksi plakası",
+};
 const RISK_LABEL: Record<AssetDef["risk"], { cls: string; text: string }> = {
   saglam: { cls: "green", text: "Sağlam" },
   orta: { cls: "blue", text: "Orta risk" },
@@ -58,7 +66,7 @@ function newsTargetKey(n: MarketNews): string | undefined {
 
 export function Exchange() {
   const { state, dispatch } = useGame();
-  const [kind, setKind] = useState<AssetKind>("hisse");
+  const [kind, setKind] = useState<Tab>("ozet");
   const [sector, setSector] = useState<Sector | "tum">("tum");
   const [amounts, setAmounts] = useState<Record<string, number>>({});
   const [newsOpen, setNewsOpen] = useState(true);
@@ -84,6 +92,18 @@ export function Exchange() {
 
   return (
     <div className="subview">
+      <div className="seg-tabs">
+        {(Object.keys(TAB_LABEL) as Tab[]).map((k) => (
+          <button key={k} className={kind === k ? "primary" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>
+            {TAB_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      {kind === "ozet" && <InvestSummary />}
+      {kind === "mevduat" && <DepositTab />}
+      {kind === "taksi" && <TaxiTab />}
+
+      {kind !== "ozet" && kind !== "mevduat" && kind !== "taksi" && (
       <div className="card" style={{ marginBottom: 12 }}>
         <div className="row between" style={{ alignItems: "flex-start" }}>
           <div>
@@ -102,7 +122,7 @@ export function Exchange() {
               {pnl >= 0 ? "▲" : "▼"} {fmtMoney(Math.round(Math.abs(pnl)))} {invested > 0 ? `(%${Math.abs((pnl / invested) * 100).toFixed(1)})` : ""}
             </div>
             <div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 2 }}>
-              Toplam borsa kârı: <span style={{ color: totalEx >= 0 ? "var(--green)" : "var(--red)" }}>{fmtMoney(totalEx)}</span>
+              Toplam yatırım kârı: <span style={{ color: totalEx >= 0 ? "var(--green)" : "var(--red)" }}>{fmtMoney(totalEx)}</span>
               <br />
               (lige sayılmaz)
             </div>
@@ -110,6 +130,9 @@ export function Exchange() {
         </div>
       </div>
 
+      )}
+
+      {kind !== "mevduat" && kind !== "taksi" && (
       <div className="card news-panel" style={{ marginBottom: 12 }}>
         <button className="news-head" onClick={() => setNewsOpen((v) => !v)} aria-expanded={newsOpen}>
           <strong>📰 Piyasa haberleri</strong>
@@ -136,14 +159,8 @@ export function Exchange() {
             </ul>
           ))}
       </div>
+      )}
 
-      <div className="row" style={{ gap: 8, marginBottom: 10 }}>
-        {(Object.keys(KIND_LABEL) as AssetKind[]).map((k) => (
-          <button key={k} className={kind === k ? "primary" : ""} style={{ flex: 1 }} onClick={() => setKind(k)}>
-            {KIND_LABEL[k]}
-          </button>
-        ))}
-      </div>
 
       {kind === "hisse" && (
         <div className="chip-row" role="group" aria-label="Sektör filtresi">

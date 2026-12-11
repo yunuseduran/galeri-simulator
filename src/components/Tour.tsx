@@ -78,8 +78,8 @@ export const TOUR_STEPS: TourStep[] = [
     fly: "borsa",
     panel: "borsa",
     emoji: "📈",
-    title: "8) Borsa & Kripto",
-    text: "Atıl nakdini hisse, kripto, döviz ve altında değerlendir. Piyasa havası (boğa/ayı) ve haberler fiyatları oynatır; söylentiler her zaman doğru çıkmaz. Borsa kârı lige sayılmaz.",
+    title: "8) Yatırımlar",
+    text: "Boştaki paranı hisse, kripto, döviz, altın, mevduat ve taksi plakasında değerlendir. Piyasa havası (boğa/ayı) ve haberler fiyatları oynatır; söylentiler her zaman doğru çıkmaz. Yatırım kârı lige sayılmaz.",
     tip: "Sık al-sat kaybettirir (alış-satış farkı). Meme coinler bir gecede sıfırlanabilir.",
   },
   {

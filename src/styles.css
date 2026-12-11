@@ -2626,3 +2626,139 @@ table.city-table th {
     height: 84px;
   }
 }
+
+/* ---- Banka, vergi, yatırım ---- */
+.seg-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin-bottom: 10px;
+  scrollbar-width: none;
+}
+.seg-tabs button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  position: relative;
+}
+.seg-tabs .dot {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--red);
+}
+.fin-cols {
+  display: grid;
+  gap: 10px;
+}
+.fin-card {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  margin-bottom: 10px;
+}
+.fin-card button {
+  min-height: 44px;
+}
+.fin-big {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--accent2);
+}
+.fin-bar {
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--bg2);
+}
+.fin-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.fin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.fin-table th {
+  text-align: left;
+  font-weight: 400;
+  padding: 3px 0;
+}
+.fin-table td,
+.fin-table thead th {
+  text-align: right;
+  white-space: nowrap;
+  padding: 3px 0 3px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.fin-table tfoot th,
+.fin-table tfoot td {
+  border-top: 1px solid var(--border);
+  font-weight: 700;
+}
+.fin-pick {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.fin-pick span {
+  font-size: 12.5px;
+  color: var(--green);
+}
+.month-strip {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: 3px;
+}
+.month-strip > div {
+  display: grid;
+  justify-items: center;
+  min-height: 40px;
+  padding: 2px 0;
+  border-radius: 6px;
+  background: var(--bg2);
+  font-size: 12px;
+  overflow: hidden;
+}
+.month-strip small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.month-strip .past {
+  opacity: 0.45;
+}
+.month-strip .today {
+  background: var(--accent);
+}
+.month-strip .today small {
+  color: #1a1205;
+  font-weight: 800;
+}
+.month-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+.month-list strong {
+  color: var(--text);
+}
+@media (max-width: 559px) {
+  .month-strip {
+    grid-template-columns: repeat(7, 1fr);
+  }
+}
+@media (min-width: 560px) {
+  .fin-cols {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .fin-cols.three {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

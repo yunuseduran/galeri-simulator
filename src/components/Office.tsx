@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { BusinessCardBox, CashFlow, TaxTab } from "./Finance";
 import { STAFF_DEFS, type StaffRole } from "../types";
 import { LOAN_OFFERS, MAX_ACTIVE_LOANS, canTakeLoan } from "../game/bank";
 import { fmtMoney, useGame } from "../game/state";
@@ -5,15 +7,40 @@ import { sfx } from "../game/sound";
 import { Notary } from "./Plates";
 import { OfficeScene } from "./scenes/TabScenes";
 
+const TABS = [
+  { key: "banka", label: "🏦 Banka" },
+  { key: "vergi", label: "🧾 Vergi" },
+  { key: "ekip", label: "👥 Ekip" },
+  { key: "noter", label: "🔖 Noter" },
+] as const;
+
 export function Office() {
   const { state, dispatch } = useGame();
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("banka");
 
   return (
     <div>
       <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <OfficeScene />
       </div>
-      <div className="section-title">🏦 Banka</div>
+      <div className="seg-tabs">
+        {TABS.map((t) => (
+          <button key={t.key} className={tab === t.key ? "primary" : ""} aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
+            {t.label}
+            {t.key === "vergi" && state.tax.due && <span className="dot" aria-label="ödenecek vergi var" />}
+            {t.key === "banka" && state.card?.statement && <span className="dot" aria-label="ödenecek kart borcu var" />}
+          </button>
+        ))}
+      </div>
+      {tab === "vergi" && <TaxTab />}
+      {tab === "noter" && <Notary />}
+      {tab === "banka" && (
+      <>
+      <div className="fin-cols">
+        <BusinessCardBox />
+        <CashFlow />
+      </div>
+      <div className="section-title">🏦 Krediler</div>
       {state.loans.length > 0 && (
         <div className="grid" style={{ marginBottom: 12 }}>
           {state.loans.map((l) => {
@@ -93,7 +120,10 @@ export function Office() {
         Kasanız eksiye düşerse itibarınız zarar görür!
       </p>
 
-      <div className="section-title">👥 Ekip</div>
+      </>
+      )}
+      {tab === "ekip" && (
+      <>
       <div className="grid">
         {(Object.keys(STAFF_DEFS) as StaffRole[]).map((role) => {
           const def = STAFF_DEFS[role];
@@ -135,7 +165,8 @@ export function Office() {
       <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
         Maaşlar haftalık kira ile birlikte ödenir. Her rolden bir kişi çalıştırabilirsiniz.
       </p>
-      <Notary />
+      </>
+      )}
     </div>
   );
 }
