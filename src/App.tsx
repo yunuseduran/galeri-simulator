@@ -24,6 +24,7 @@ import { PromotionModal } from "./components/league/Promotion";
 import { startDuelWatcher, useMyTrophies } from "./game/compete";
 import { tierOf } from "./game/tiers";
 import { peekPendingInvite, takePendingInvite } from "./game/pendingInvite";
+import { TodayPanel } from "./components/TodayPanel";
 import { JoinInvite } from "./components/JoinInvite";
 import { bazaarBlock } from "./game/bazaar";
 import { sfx } from "./game/sound";
@@ -76,6 +77,9 @@ export default function App() {
   const { state } = useGame();
   const [panel, setPanel] = useState<PanelKey | null>(null);
   const [facilitySel, setFacilitySel] = useState<FacilityKey>("showroom");
+  /** "Bugün" listesinden gelindiyse açılacak sekme */
+  const [panelTab, setPanelTab] = useState<string | undefined>();
+  const openRef = useRef<(p: PanelKey, facility?: FacilityKey, tab?: string) => void>(() => {});
   const [flying, setFlying] = useState(false);
   const hubRef = useRef<Hub3DHandle>(null);
   const user = currentUser();
@@ -123,6 +127,16 @@ export default function App() {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.started, user]);
+
+  // Başka bileşenler (ör. günü bitir penceresi) ekran açtırabilir
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ panel: PanelKey; tab?: string }>).detail;
+      if (d?.panel) openRef.current(d.panel, undefined, d.tab);
+    };
+    window.addEventListener("galeri-open", h);
+    return () => window.removeEventListener("galeri-open", h);
+  }, []);
 
   // Esc: açık ekranı kapatır, yoksa turu bırakır
   useEffect(() => {
@@ -178,7 +192,8 @@ export default function App() {
   const customerCount = state.customers.length;
 
   /** Önce kamera oraya uçar, sonra ekran açılır (mobil oyun geçişi) */
-  function openPanel(p: PanelKey, facility?: FacilityKey) {
+  function openPanel(p: PanelKey, facility?: FacilityKey, tab?: string) {
+    setPanelTab(tab);
     if (facility) setFacilitySel(facility);
     hubRef.current?.flyTo(flyTargetFor(p, facility));
     setFlying(true);
@@ -188,6 +203,8 @@ export default function App() {
       setFlying(false);
     }, 520);
   }
+
+  openRef.current = openPanel;
 
   function closePanel() {
     setPanel(null);
@@ -309,7 +326,7 @@ export default function App() {
         ))}
       </div>
 
-      {!panel && !flying && (
+      {!panel && !flying && state.day <= 3 && (
         <div className="hub-hint hub-hint--top">
           🖱️ Sürükle: döndür · Tekerlek/iki parmak: yakınlaş · Binalara ve müşterilere dokun
         </div>
@@ -329,6 +346,15 @@ export default function App() {
         />
       )}
 
+      {tour === null && !panel && !flying && (
+        <TodayPanel
+          onOpen={(i) => {
+            sfx.click();
+            openPanel(i.panel!, undefined, i.tab);
+          }}
+        />
+      )}
+
       {flying && <div className="fly-veil" />}
 
       {/* Ekran: kamera vardığı yerde, sahnenin üstünde mobil oyun ekranı gibi açılır */}
@@ -343,13 +369,13 @@ export default function App() {
             </div>
             <div className="panel-body">
               {panel === "galeri" && <Showroom />}
-              {panel === "tesis" && <Facilities key={facilitySel} initialSelected={facilitySel} />}
-              {panel === "pazar" && <Market />}
+              {panel === "tesis" && <Facilities key={facilitySel} initialSelected={facilitySel} initialTab={panelTab} />}
+              {panel === "pazar" && <Market initialTab={panelTab} />}
               {panel === "atolye" && <Workshop />}
               {panel === "musteri" && <Customers />}
-              {panel === "ofis" && <Office />}
+              {panel === "ofis" && <Office initialTab={panelTab} />}
               {panel === "avukat" && <Lawyer />}
-              {panel === "borsa" && <Exchange />}
+              {panel === "borsa" && <Exchange initialTab={panelTab} />}
               {panel === "ihracat" && <ExportOffice />}
               {panel === "lig" && <League />}
               {panel === "kariyer" && <Career />}

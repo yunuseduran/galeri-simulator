@@ -66,9 +66,9 @@ function newsTargetKey(n: MarketNews): string | undefined {
   return n.assetKey ?? ASSETS.find((a) => a.sector === n.sector)?.key;
 }
 
-export function Exchange() {
+export function Exchange({ initialTab }: { initialTab?: string }) {
   const { state, dispatch } = useGame();
-  const [kind, setKind] = useState<Tab>("ozet");
+  const [kind, setKind] = useState<Tab>(initialTab && initialTab in TAB_LABEL ? (initialTab as Tab) : "ozet");
   const [sector, setSector] = useState<Sector | "tum">("tum");
   const [amounts, setAmounts] = useState<Record<string, number>>({});
   const [newsOpen, setNewsOpen] = useState(true);

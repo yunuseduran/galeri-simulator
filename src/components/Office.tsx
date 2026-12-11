@@ -14,9 +14,9 @@ const TABS = [
   { key: "noter", label: "🔖 Noter" },
 ] as const;
 
-export function Office() {
+export function Office({ initialTab }: { initialTab?: string }) {
   const { state, dispatch } = useGame();
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("banka");
+  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>(TABS.find((t) => t.key === initialTab)?.key ?? "banka");
 
   return (
     <div>

@@ -21,8 +21,8 @@ const BUILT_COLORS: Record<FacilityKey, string> = {
   otopark: "#8b99b8",
 };
 
-export function Facilities({ initialSelected = "showroom" }: { initialSelected?: FacilityKey }) {
-  const [tab, setTab] = useState<"tesis" | "sirket">("tesis");
+export function Facilities({ initialSelected = "showroom", initialTab }: { initialSelected?: FacilityKey; initialTab?: string }) {
+  const [tab, setTab] = useState<"tesis" | "sirket">(initialTab === "sirket" ? "sirket" : "tesis");
   return (
     <div>
       <div className="seg-tabs">

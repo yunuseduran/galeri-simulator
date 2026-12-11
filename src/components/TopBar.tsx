@@ -7,6 +7,7 @@ import { dismissCloudNotice, useCloudStatus } from "../game/cloud";
 import { titleFor, xpNeeded } from "../game/career";
 import { travelCostMultiplier } from "../game/facilities";
 import { isMuted, setMuted, sfx } from "../game/sound";
+import { lostTonight } from "../game/today";
 import { weekdayShort } from "../game/bazaar";
 import { compactMoney } from "./compactMoney";
 import { Modal } from "./ui";
@@ -400,10 +401,27 @@ export function TopBar() {
             Günü bitirince: atölye işleri ilerler, yeni ilanlar düşer, galeriye yeni müşteriler
             gelir ve piyasada neler olacağı belli olmaz...
           </p>
-          {state.cases.some((c) => c.status === "acik" && c.openedDay <= state.day && c.hearingDay <= state.day) && (
-            <p className="end-day-court">
-              🏛️ Bugün duruşman var ve henüz girmedin! Günü bitirirsen dava gıyabında kaybedilir. Önce Avukat sekmesine git.
-            </p>
+          {lostTonight(state).length > 0 && (
+            <div className="lost-list">
+              <strong>Bugün yapmazsan:</strong>
+              {lostTonight(state).map((x) => (
+                <div key={x.key} className="row between">
+                  <span>
+                    {x.icon} {x.text}
+                    <small>{x.lost}</small>
+                  </span>
+                  <button
+                    onClick={() => {
+                      setConfirmEnd(false);
+                      sfx.click();
+                      window.dispatchEvent(new CustomEvent("galeri-open", { detail: { panel: x.panel, tab: x.tab } }));
+                    }}
+                  >
+                    Şimdi yap
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
           {state.cases.some((c) => c.status === "acik" && c.openedDay <= state.day + 1 && c.hearingDay === state.day + 1) && (
             <p style={{ color: "var(--accent2)", fontSize: 13.5 }}>⚖️ Yarın duruşma var — delillerini bugünden topla.</p>

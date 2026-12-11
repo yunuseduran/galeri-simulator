@@ -675,8 +675,8 @@ select:focus {
   gap: 6px;
   background: rgba(8, 11, 20, 0.82);
   backdrop-filter: blur(3px);
-  animation: splashFade 1.5s ease forwards;
-  pointer-events: none;
+  animation: splashFade 3.2s ease forwards;
+  cursor: pointer;
 }
 .day-splash .big {
   font-size: 44px;
@@ -858,6 +858,7 @@ select:focus {
 .panel-body {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden; /* sekme geçişinde yatay çubuk çıkmasın */
   padding: 14px 16px 40px;
 }
 
@@ -1412,7 +1413,7 @@ select:focus {
     padding: 10px 16px;
   }
   button.small {
-    min-height: 38px;
+    min-height: 40px;
     padding: 7px 12px;
   }
   input,
@@ -2803,4 +2804,128 @@ table.city-table th {
   background: var(--accent);
   color: #1a1205;
   font-weight: 700;
+}
+
+/* ---- Ana ekran: Bugün ---- */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.today-panel {
+  position: absolute;
+  top: calc(max(6px, env(safe-area-inset-top)) + 62px);
+  right: max(8px, env(safe-area-inset-right));
+  z-index: 58;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 150px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(15, 20, 32, 0.86);
+  overflow: hidden;
+}
+.today-panel.open {
+  width: min(250px, calc(100% - 16px));
+}
+.today-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-weight: 700;
+}
+.today-head > :last-child {
+  margin-left: auto;
+}
+.today-head:hover:not(:disabled),
+.today-item:hover:not(:disabled) {
+  transform: none;
+}
+.today-count {
+  padding: 0 7px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: #1a1205;
+  font-size: 12px;
+}
+.today-count.acil {
+  background: var(--red);
+  color: #fff;
+}
+.today-panel ul {
+  margin: 0;
+  padding: 0 4px 4px;
+  list-style: none;
+  overflow-y: auto;
+}
+.today-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+}
+.today-item .t {
+  flex: 1;
+}
+.today-item.acil {
+  color: #ff9d9d;
+  font-weight: 700;
+}
+.today-item.onemli {
+  color: var(--accent2);
+}
+.today-item:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.lost-list {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #3a1d24;
+}
+.lost-list small {
+  display: block;
+  color: #ffb3b3;
+}
+.lost-list button {
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.lost-list .row {
+  flex-wrap: nowrap;
+}
+.day-move {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  width: min(420px, 84vw);
+  margin-top: 6px;
+  font-size: 13px;
+}
+.day-move span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.day-move strong {
+  white-space: nowrap;
+}
+.news-panel .news-head {
+  min-height: 44px;
 }

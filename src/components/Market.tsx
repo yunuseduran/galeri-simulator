@@ -41,10 +41,10 @@ const MOOD_LABELS = { acil: "🔥 Acil satılık", normal: "Satılık", sabirli:
  * İlan pazarı — mobil oyun tarzı: ilanlar yatay kaydırılan raflarda,
  * karta dokununca ekran içinde kayarak detaya geçilir (modal yok).
  */
-export function Market() {
+export function Market({ initialTab }: { initialTab?: string }) {
   const { state } = useGame();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [bazaar, setBazaar] = useState(false);
+  const [bazaar, setBazaar] = useState(initialTab === "pazar");
   const [query, setQuery] = useState(EMPTY_QUERY);
   const [limit, setLimit] = useState(40);
   const lazyQuery = useDeferredValue(query);

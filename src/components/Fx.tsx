@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { LogEntry } from "../types";
 import { useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import { cityByPlate, roadDistance } from "../data/cities";
@@ -20,7 +21,7 @@ export function FxLayer() {
   const { state } = useGame();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [bursts, setBursts] = useState<Burst[]>([]);
-  const [splash, setSplash] = useState<{ day: number; delta: number } | null>(null);
+  const [splash, setSplash] = useState<{ day: number; delta: number; top?: LogEntry; low?: LogEntry } | null>(null);
   /** Önceki gün başındaki kasa (gün sonu net değişimi için) */
   const dayMoney = useRef(state.money);
   const [travel, setTravel] = useState<null | {
@@ -30,6 +31,7 @@ export function FxLayer() {
     hour: number;
   }>(null);
 
+  const splashTimer = useRef(0);
   const prevCity = useRef<number | null>(null);
   const prevDay = useRef<number | null>(null);
   const prevSold = useRef<number | null>(null);
@@ -104,8 +106,13 @@ export function FxLayer() {
 
     // Gün geçişi
     if (!firstRun && state.day !== prevDay.current) {
-      setSplash({ day: state.day, delta: state.money - dayMoney.current });
-      window.setTimeout(() => setSplash(null), 2000);
+      // geçen gün ve bu sabahın en büyük gelir ve gideri
+      const moves = state.log.filter((e) => e.amount && e.day >= state.day - 1 && e.day <= state.day);
+      const top = moves.filter((e) => e.amount! > 0).sort((a, b) => b.amount! - a.amount!)[0];
+      const low = moves.filter((e) => e.amount! < 0).sort((a, b) => a.amount! - b.amount!)[0];
+      setSplash({ day: state.day, delta: state.money - dayMoney.current, top, low });
+      window.clearTimeout(splashTimer.current);
+      splashTimer.current = window.setTimeout(() => setSplash(null), 3200);
     }
     if (state.day !== prevDay.current) dayMoney.current = state.money;
     prevDay.current = state.day;
@@ -182,7 +189,7 @@ export function FxLayer() {
       {travel && <TravelOverlay {...travel} onDone={() => setTravel(null)} />}
 
       {splash && (
-        <div className="day-splash">
+        <div className="day-splash" onClick={() => setSplash(null)}>
           <div className="big">🌅 Gün {splash.day}</div>
           <div className="sub2">
             {splash.day % 7 === 1 ? "Yeni hafta — kira ödendi!" : "Yeni ilanlar düştü, kapılar açıldı."}
@@ -194,6 +201,18 @@ export function FxLayer() {
             Dün net: {splash.delta >= 0 ? "+" : "−"}
             {Math.abs(Math.round(splash.delta)).toLocaleString("tr-TR")} ₺
           </div>
+          {[splash.top, splash.low].map(
+            (e) =>
+              e && (
+                <div key={e.text} className="day-move">
+                  <span>{e.text}</span>
+                  <strong style={{ color: e.amount! > 0 ? "var(--green)" : "var(--red)" }}>
+                    {e.amount! > 0 ? "+" : "−"}
+                    {Math.abs(Math.round(e.amount!)).toLocaleString("tr-TR")} ₺
+                  </strong>
+                </div>
+              )
+          )}
         </div>
       )}
     </>
