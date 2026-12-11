@@ -518,6 +518,61 @@ export interface Taxi {
   value: number;
 }
 
+export interface EstateOffer {
+  id: string;
+  kind: "daire" | "dukkan" | "arsa";
+  city: number;
+  value: number;
+  price: number;
+  /** Arsada çıkacak daire sayısı */
+  flats?: number;
+}
+
+export interface ContractorOffer {
+  id: string;
+  name: string;
+  /** Sana kalan daire oranı */
+  share: number;
+  weeks: number;
+  /** Güvenilirlik */
+  stars: 1 | 2 | 3;
+}
+
+export interface Build {
+  mode: "muteahhit" | "kendi";
+  /** Daire değeri çarpanı */
+  quality: number;
+  // müteahhit
+  name?: string;
+  share?: number;
+  planDay?: number;
+  doneDay?: number;
+  /** İşi yarım bırakacağı gün (oyuncu görmez) */
+  quitDay?: number;
+  // kendi inşaatın
+  stage?: number;
+  endDay?: number;
+  presold?: number;
+}
+
+export interface Property {
+  id: string;
+  kind: "daire" | "dukkan" | "arsa" | "insaat" | "apartman" | "luks";
+  /** Prestij varlığının anahtarı */
+  key?: string;
+  city: number;
+  /** Güncel değer (sunucudaki servet hesabı bunu sayar) */
+  value: number;
+  /** Bugüne kadarki maliyet */
+  boughtPrice: number;
+  /** Arsada çıkacak, apartmanda kalan daire sayısı */
+  flats?: number;
+  flatValue?: number;
+  rentedFlats?: number;
+  contractors?: { month: number; items: ContractorOffer[] };
+  build?: Build;
+}
+
 export interface GameState {
   version: number;
   started: boolean;
@@ -561,7 +616,19 @@ export interface GameState {
   /** Bu ayın araç kârı ve ödenecek vergi */
   tax: { monthProfit: number; due: { amount: number; base: number; dueDay: number } | null };
   /** Aylık gelir-gider dökümü */
-  finance: { month: number; cur: Partial<Record<FinanceCat, number>>; prev: Partial<Record<FinanceCat, number>> };
+  finance: {
+    month: number;
+    cur: Partial<Record<FinanceCat, number>>;
+    prev: Partial<Record<FinanceCat, number>>;
+    /** Şirket karnesi: satılan araç ve araç kârı */
+    kpi?: { sold: number; profit: number };
+    kpiPrev?: { sold: number; profit: number };
+  };
+  properties: Property[];
+  estateOffers: { month: number; items: EstateOffer[] } | null;
+  /** Şube açılan iller */
+  branches: number[];
+  expo: { round: number; medal: "altin" | "gumus" | "bronz" | null; score: number; fameUntil: number };
   deposits: Deposit[];
   taxis: Taxi[];
   /** Taksi/hat plakalarının piyasa fiyatı */

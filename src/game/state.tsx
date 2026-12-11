@@ -69,6 +69,7 @@ import type { HearingResult } from "./cases";
 import { DANISMAN_BASE, danismanSaleChance } from "./advisor";
 import {
   book,
+  type LogFn,
   cardBlock,
   cardLimit,
   ensureFinance,
@@ -83,6 +84,8 @@ import {
   TAXI_MAX,
   taxiSalePrice,
 } from "./finance";
+import { ensureEstate, estateAction, estateDayEnd, type EstateAction } from "./estate";
+import { companyAction, companyDayEnd, hasBranch, hasLuxury, type CompanyAction } from "./company";
 import { BOOST_DAYS, boostCost, photoCost } from "./listingPlan";
 import { dropPrices, MAX_FAVS } from "./listingSearch";
 import {
@@ -135,6 +138,12 @@ export function expertiseCostFor(level: number): number {
   return level >= 3 ? 3000 : EXPERTISE_COST;
 }
 
+/** Nakliye ücreti: şubenin ilinden yarı fiyat */
+export function transportFor(s: GameState, plate: number): number {
+  const km = roadDistance(plate, s.homeCity);
+  return roundMoney(km * TRANSPORT_COST_PER_KM * (hasBranch(s, plate) ? 0.5 : 1), 100);
+}
+
 /** Mezat nakliyesi — 15. seviye ayrıcalığıyla yarı fiyat */
 export function auctionTransportFor(km: number, level: number): number {
   const base = km * TRANSPORT_COST_PER_KM * (level >= 15 ? 0.5 : 1);
@@ -165,6 +174,8 @@ export type Action =
   | { type: "PLATE_CUSTOM"; city: number; letters: string; digits: string }
   | { type: "PLATE_ATTACH"; plateId: string; carId: string }
   | { type: "PLATE_DETACH"; carId: string }
+  | EstateAction
+  | CompanyAction
   | { type: "CARD_APPLY" }
   | { type: "CARD_TOGGLE" }
   | { type: "CARD_PAY"; amount: number }
@@ -305,6 +316,10 @@ export function newGameState(
     plateOffers: null,
     bazaar: null,
     lastBazaarWeek: -1,
+    properties: [],
+    estateOffers: null,
+    branches: [],
+    expo: { round: -1, medal: null, score: 0, fameUntil: 0 },
     card: null,
     tax: { monthProfit: 0, due: null },
     finance: { month: 0, cur: {}, prev: {} },
@@ -337,6 +352,7 @@ export function newGameState(
   stockListings(base, 60);
   refreshExportOffers(base);
   ensurePlates(base);
+  ensureEstate(base);
   return base;
 }
 
@@ -372,6 +388,10 @@ const emptyState: GameState = {
   plateOffers: null,
   bazaar: null,
   lastBazaarWeek: -1,
+  properties: [],
+  estateOffers: null,
+  branches: [],
+  expo: { round: -1, medal: null, score: 0, fameUntil: 0 },
   card: null,
   tax: { monthProfit: 0, due: null },
   finance: { month: 0, cur: {}, prev: {} },
@@ -736,7 +756,7 @@ function reduce(state: GameState, action: Action): GameState {
 
       const km = roadDistance(l.cityPlate, s.homeCity);
       const selfDrive = action.deliver === "sur" && km > 0;
-      const transport = selfDrive ? 0 : roundMoney(km * TRANSPORT_COST_PER_KM, 100);
+      const transport = selfDrive ? 0 : transportFor(s, l.cityPlate);
       const total = action.price + transport;
       if (s.money < total) return state;
 
@@ -926,6 +946,28 @@ function reduce(state: GameState, action: Action): GameState {
       s.plates.push(p);
       log(s, { text: `${paid.pre}🔖 ${plateLabel(p)} plakası söküldü, deftere kondu.`, amount: paid.amount, kind: "gider" });
       return s;
+    }
+
+    case "ESTATE_BUY":
+    case "ESTATE_SELL":
+    case "FLAT_SELL":
+    case "FLAT_RENT":
+    case "LAND_OFFERS":
+    case "CONTRACT":
+    case "BUILD_START":
+    case "BUILD_STAGE":
+    case "FLAT_PRESELL": {
+      const s = clone(state);
+      return estateAction(s, action, (text, amount, kind = "info") => log(s, { text, amount, kind })) ? s : state;
+    }
+
+    case "BRANCH_OPEN":
+    case "BRANCH_CLOSE":
+    case "EXPO_ENTER":
+    case "LUX_BUY":
+    case "LUX_SELL": {
+      const s = clone(state);
+      return companyAction(s, action, (text, amount, kind = "info") => log(s, { text, amount, kind })) ? s : state;
     }
 
     case "CARD_APPLY": {
@@ -1563,7 +1605,10 @@ function reduce(state: GameState, action: Action): GameState {
       rollFinance(s);
 
       // Vergi, kart ekstresi, mevduat ve plaka kiraları (geçen ayın kârıyla)
-      financeDayEnd(s, (text, amount, kind = "info") => log(s, { text, amount, kind }));
+      const say: LogFn = (text, amount, kind = "info") => log(s, { text, amount, kind });
+      financeDayEnd(s, say);
+      estateDayEnd(s, say);
+      companyDayEnd(s, say);
 
       // Haftalık gider (kira + maaşlar)
       if (s.day % 7 === 1 && s.day > 1) {
@@ -1795,7 +1840,7 @@ function reduce(state: GameState, action: Action): GameState {
       stockListings(s, randInt(30, 50));
 
       // Aracını satmaya galeriye gelen satıcı (aynı anda en çok 2)
-      if (s.listings.filter((l) => l.walkIn).length < 2 && chance(s.reputation > 70 ? 0.4 : 0.3)) {
+      if (s.listings.filter((l) => l.walkIn).length < 2 && chance((s.reputation > 70 ? 0.4 : 0.3) + (hasLuxury(s, "tespih") ? 0.05 : 0))) {
         const w = generateWalkIn(s.day, s.homeCity);
         s.listings.push(w);
         log(s, { text: `🚗 ${w.sellerName}, ${w.car.year} ${w.car.brand} ${w.car.model} aracını satmak için galerinize geldi.`, kind: "olay" });
@@ -1827,6 +1872,7 @@ function reduce(state: GameState, action: Action): GameState {
       }
       if (!s.auction && (s.day + 1) % AUCTION_PERIOD === 0) {
         s.auction = generateAuction(s.day + 1);
+        if (hasLuxury(s, "kulup")) s.auction.startPrices = s.auction.startPrices.map((p) => roundMoney(p * 0.98, 1000));
         log(s, {
           text: `📢 Duyuru: YARIN ${cityByPlate(s.auction.cityPlate).name}'de banka mezadı var! ${s.auction.cars.length} araç açık artırmayla satılacak. Erken giden ucuza kapatır.`,
           kind: "olay",
@@ -1935,6 +1981,10 @@ export function migrateSave(parsed: GameState): GameState | null {
     parsed.plateOffers = parsed.plateOffers ?? null;
     ensurePlates(parsed);
     ensureFinance(parsed);
+    parsed.estateOffers = parsed.estateOffers ?? null;
+    ensureEstate(parsed);
+    parsed.branches = parsed.branches ?? [];
+    parsed.expo = parsed.expo ?? { round: -1, medal: null, score: 0, fameUntil: 0 };
     refreshExportOffers(parsed);
     // Eski kayıtlarda her ile en az MIN_PER_CITY ilan olsun
     stockListings(parsed, 40);

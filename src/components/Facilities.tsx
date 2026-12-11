@@ -8,6 +8,7 @@ import {
 } from "../game/facilities";
 import { fmtMoney, useGame } from "../game/state";
 import { sfx } from "../game/sound";
+import { CompanyTab } from "./Company";
 import { FacilityScene } from "./FacilityScene";
 
 const BUILT_COLORS: Record<FacilityKey, string> = {
@@ -21,6 +22,22 @@ const BUILT_COLORS: Record<FacilityKey, string> = {
 };
 
 export function Facilities({ initialSelected = "showroom" }: { initialSelected?: FacilityKey }) {
+  const [tab, setTab] = useState<"tesis" | "sirket">("tesis");
+  return (
+    <div>
+      <div className="seg-tabs">
+        {([["tesis", "🏗️ Tesisler"], ["sirket", "🏢 Şirket"]] as const).map(([k, label]) => (
+          <button key={k} className={tab === k ? "primary" : ""} aria-pressed={tab === k} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "tesis" ? <FacilityList initialSelected={initialSelected} /> : <CompanyTab />}
+    </div>
+  );
+}
+
+function FacilityList({ initialSelected = "showroom" }: { initialSelected?: FacilityKey }) {
   const { state, dispatch } = useGame();
   const [selected, setSelected] = useState<FacilityKey>(initialSelected);
 

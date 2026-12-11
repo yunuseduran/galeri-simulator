@@ -2762,3 +2762,45 @@ table.city-table th {
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* ---- Emlak, şirket, prestij ---- */
+.estate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.estate-grid .fin-card {
+  margin-bottom: 0;
+}
+.estate-grid .wide {
+  grid-column: 1 / -1;
+}
+.estate-grid .owned {
+  border-color: var(--green);
+}
+.fin-pick small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.build-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.build-steps span {
+  padding: 4px 2px;
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.build-steps .done {
+  color: var(--green);
+}
+.build-steps .now {
+  background: var(--accent);
+  color: #1a1205;
+  font-weight: 700;
+}

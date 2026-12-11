@@ -5,6 +5,7 @@ import { CUSTOMER_EMOJIS } from "../data/names";
 import { randomPersonName } from "./carFactory";
 import { perceivedValue } from "./valuation";
 import { chance, pick, rand, randInt, roundMoney, uid } from "./rng";
+import { arrivalFame, hasLuxury, prestigePay } from "./company";
 import { cafeGenerosityBonus, cafePatienceBonus } from "./facilities";
 
 /** Müşteri ilan fiyatından fazlasını ödemez ve önermez (teklif 1.000 ₺'ye yuvarlı, ilanın en çok %97'si) */
@@ -45,6 +46,7 @@ export function payBonus(state: GameState): number {
   let b = ((state.reputation - 50) / 100) * 0.1;
   if (state.staff.some((st) => st.role === "danisman")) b += 0.04; // danışman müşteriyi tatlı dille ikna eder
   if (state.level >= 8) b += 0.03; // kariyer ayrıcalığı: ikna kabiliyeti
+  b += prestigePay(state); // prestij: tanınan galericiye güvenirler
   return b + cafeGenerosityBonus(state); // kafeterya: çay içen müşteri cömert olur
 }
 
@@ -66,7 +68,7 @@ export function arrivalBase(state: GameState, totalWeight: number): number {
   const repMult = 0.7 + state.reputation / 80;
   const staffMult = state.staff.some((st) => st.role === "danisman") ? 1.4 : 1;
   const fameMult = state.level >= 12 ? 1.25 : 1; // kariyer ayrıcalığı: ünlü galeri
-  return Math.min(4, totalWeight) * 0.8 * diffMult * repMult * staffMult * fameMult;
+  return Math.min(4, totalWeight) * 0.8 * diffMult * repMult * staffMult * fameMult * arrivalFame(state);
 }
 
 export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
@@ -96,7 +98,7 @@ export function generateCustomer(state: GameState, owned: OwnedCar): Customer {
     carId: owned.car.id,
     style,
     maxPay,
-    patience: (style === "acele" ? 3 : style === "siki" ? 5 : 4) + cafePatienceBonus(state),
+    patience: (style === "acele" ? 3 : style === "siki" ? 5 : 4) + cafePatienceBonus(state) + (hasLuxury(state, "saat") ? 1 : 0),
     openingOffer,
     leavesDay: state.day + (style === "acele" ? 1 : randInt(1, 3)),
     lastOffer: null,

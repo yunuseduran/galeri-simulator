@@ -9,7 +9,7 @@ import {
   legalCost,
   LEGAL_CHECK_COST,
   fmtMoney,
-  TRANSPORT_COST_PER_KM,
+  transportFor,
   travelCostFor,
   travelHours,
   useGame,
@@ -20,6 +20,7 @@ import {
   type NegoResult,
   type SellerNegoState,
 } from "../game/negotiation";
+import { hasBranch } from "../game/company";
 import { CarPhoto } from "./CarPhoto";
 import { CarSpecs } from "./CarSpecs";
 import { PriceNudges } from "./PriceNudges";
@@ -236,12 +237,15 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
   const car = listing.car;
   const city = cityByPlate(listing.cityPlate);
   const home = cityByPlate(state.homeCity);
-  const here = state.currentCity === listing.cityPlate;
+  // şubenin ilindeki araca gitmeden bakılır (sürmek için gitmek gerekir)
+  const present = state.currentCity === listing.cityPlate;
+  const remote = !present && hasBranch(state, listing.cityPlate);
+  const here = present || remote;
   const km = roadDistance(state.currentCity, listing.cityPlate);
   const travelCost = travelCostFor(km, state.level, travelCostMultiplier(state));
   const expCost = expertiseCostFor(state.level);
   const transportKm = roadDistance(listing.cityPlate, state.homeCity);
-  const transportCost = Math.round((transportKm * TRANSPORT_COST_PER_KM) / 100) * 100;
+  const transportCost = transportFor(state, listing.cityPlate);
   const slotFull = state.inventory.length >= state.gallerySlots;
 
   const [driving, setDriving] = useState(false);
@@ -408,6 +412,7 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
 
       {here && (
         <>
+          {remote && <div className="hint">🏢 {city.name} şuben aracı senin adına inceliyor. Test sürüşü için oraya gitmelisin.</div>}
           <div className="row" style={{ marginBottom: 10 }}>
             <button
               disabled={listing.expertised || !canSpend(state, expCost)}
@@ -421,7 +426,7 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
             >
               ⚖️ Hukuki Sorgu ({fmtMoney(legalCost(state, LEGAL_CHECK_COST))})
             </button>}
-            {!listing.bazaar && <button disabled={dead} onClick={() => setDriving(true)}>
+            {!listing.bazaar && !remote && <button disabled={dead} onClick={() => setDriving(true)}>
               🛞 Test Sürüşü (3D)
             </button>}
             {!nego && !dead && (
@@ -490,7 +495,7 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
                         </button>
                         <button
                           className="deliver-btn primary"
-                          disabled={!canPay(agreed, false)}
+                          disabled={remote || !canPay(agreed, false)}
                           onClick={() => {
                             sfx.travel();
                             setDelivering(agreed);

@@ -25,6 +25,7 @@ import {
   taxiRent,
   taxiSalePrice,
 } from "../game/finance";
+import { estateValue } from "../game/estate";
 import { sfx } from "../game/sound";
 import { MoneyInput } from "./ui";
 
@@ -241,6 +242,7 @@ export function InvestSummary() {
     { key: "Borsa, kripto, döviz ve altın", emoji: "📈", value: Math.round(portfolioValue(state)) },
     { key: "Vadeli mevduat", emoji: "🏦", value: depositTotal(state) },
     { key: "Taksi ve hat plakaları", emoji: "🚕", value: state.taxis.reduce((a, t) => a + t.value, 0) },
+    { key: "Emlak ve inşaat", emoji: "🏠", value: estateValue(state) },
   ];
   const total = rows.reduce((a, r) => a + r.value, 0);
   const profit = state.stats.exchangeProfit ?? 0;

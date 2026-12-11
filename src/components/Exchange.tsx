@@ -14,16 +14,18 @@ import {
 import { fmtMoney, useGame } from "../game/state";
 import { sfx } from "../game/sound";
 import type { MarketNews } from "../types";
+import { EstateTab } from "./Estate";
 import { DepositTab, InvestSummary, TaxiTab } from "./Finance";
 import { MoneyInput } from "./ui";
 
 const KIND_LABEL: Record<AssetKind, string> = { hisse: "📊 Hisse", kripto: "🪙 Kripto", doviz: "💱 Döviz & Altın" };
-type Tab = AssetKind | "ozet" | "mevduat" | "taksi";
+type Tab = AssetKind | "ozet" | "mevduat" | "taksi" | "emlak";
 const TAB_LABEL: Record<Tab, string> = {
   ozet: "📋 Özet",
   ...KIND_LABEL,
   mevduat: "🏦 Mevduat",
   taksi: "🚕 Taksi plakası",
+  emlak: "🏠 Emlak",
 };
 const RISK_LABEL: Record<AssetDef["risk"], { cls: string; text: string }> = {
   saglam: { cls: "green", text: "Sağlam" },
@@ -102,8 +104,9 @@ export function Exchange() {
       {kind === "ozet" && <InvestSummary />}
       {kind === "mevduat" && <DepositTab />}
       {kind === "taksi" && <TaxiTab />}
+      {kind === "emlak" && <EstateTab />}
 
-      {kind !== "ozet" && kind !== "mevduat" && kind !== "taksi" && (
+      {kind !== "ozet" && kind !== "mevduat" && kind !== "taksi" && kind !== "emlak" && (
       <div className="card" style={{ marginBottom: 12 }}>
         <div className="row between" style={{ alignItems: "flex-start" }}>
           <div>
@@ -132,7 +135,7 @@ export function Exchange() {
 
       )}
 
-      {kind !== "mevduat" && kind !== "taksi" && (
+      {kind !== "mevduat" && kind !== "taksi" && kind !== "emlak" && (
       <div className="card news-panel" style={{ marginBottom: 12 }}>
         <button className="news-head" onClick={() => setNewsOpen((v) => !v)} aria-expanded={newsOpen}>
           <strong>📰 Piyasa haberleri</strong>

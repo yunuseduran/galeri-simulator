@@ -478,7 +478,8 @@ export function makeExportOffer(day: number): ExportOffer {
 /** İhracat talepleri: süresi dolanları temizle, en az 4 talep tut */
 export function refreshExportOffers(s: GameState): void {
   s.exports = s.exports.filter((o) => o.expiresDay > s.day);
-  while (s.exports.length < 4) s.exports.push(makeExportOffer(s.day));
+  const n = s.properties?.some((p) => p.key === "tekne") ? 5 : 4; // sürat teknesi: bir alıcı fazla
+  while (s.exports.length < n) s.exports.push(makeExportOffer(s.day));
 }
 
 export const EXPORT_COMMISSION = 0.03;

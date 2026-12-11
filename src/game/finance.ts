@@ -2,8 +2,8 @@
 import type { FinanceCat, GameState, TaxiKind } from "../types";
 import { roundMoney, uid } from "./rng";
 
-type Rnd = () => number;
-type LogFn = (text: string, amount?: number, kind?: "info" | "gelir" | "gider" | "olay" | "uyari") => void;
+export type Rnd = () => number;
+export type LogFn = (text: string, amount?: number, kind?: "info" | "gelir" | "gider" | "olay" | "uyari") => void;
 
 const money = (n: number) => n.toLocaleString("tr-TR") + " ₺";
 
@@ -53,6 +53,12 @@ const ACTION_CAT: Record<string, FinanceCat> = {
   PAYOFF_LOAN: "kredi",
   CARD_PAY: "kredi",
   TAX_PAY: "vergi",
+  ESTATE_BUY: "yatirim",
+  ESTATE_SELL: "yatirim",
+  FLAT_SELL: "yatirim",
+  BUILD_STAGE: "yatirim",
+  FLAT_PRESELL: "yatirim",
+  BRANCH_OPEN: "dukkan",
 };
 
 /** Para hareketini döküme işler (kasayı değiştirmez) */
@@ -70,7 +76,11 @@ export function settleBooks(prev: GameState, next: GameState, actionType: string
   const before = prev.finance && prev.finance.month === next.finance.month ? bookTotal(prev.finance.cur) : 0;
   const rest = next.money - prev.money - (bookTotal(next.finance.cur) - before);
   book(next, ACTION_CAT[actionType] ?? "diger", rest);
-  next.tax.monthProfit += next.stats.totalProfit - prev.stats.totalProfit;
+  const gain = next.stats.totalProfit - prev.stats.totalProfit;
+  next.tax.monthProfit += gain;
+  const k = (next.finance.kpi = next.finance.kpi ?? { sold: 0, profit: 0 });
+  k.sold += next.stats.carsSold - prev.stats.carsSold;
+  k.profit += gain;
 }
 
 /** Eksik alanları doldurur: eski kayıtta vergi ve kart bugünden başlar */
@@ -309,5 +319,12 @@ export function financeDayEnd(s: GameState, log: LogFn, rnd: Rnd = Math.random):
 export function rollFinance(s: GameState): void {
   const m = monthOf(s.day);
   if (s.finance.month === m) return;
-  s.finance = { month: m, cur: {}, prev: s.finance.month === m - 1 ? s.finance.cur : {} };
+  const next = s.finance.month === m - 1;
+  s.finance = {
+    month: m,
+    cur: {},
+    prev: next ? s.finance.cur : {},
+    kpi: { sold: 0, profit: 0 },
+    kpiPrev: next ? s.finance.kpi : undefined,
+  };
 }

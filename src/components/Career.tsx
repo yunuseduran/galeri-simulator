@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PrestigeTab } from "./Company";
 import {
   ACHIEVEMENTS,
   PERKS,
@@ -12,6 +14,22 @@ import { fmtMoney, useGame } from "../game/state";
 import { CareerScene } from "./scenes/TabScenes";
 
 export function Career() {
+  const [tab, setTab] = useState<"kariyer" | "prestij">("kariyer");
+  return (
+    <div>
+      <div className="seg-tabs">
+        {([["kariyer", "🎖️ Kariyer"], ["prestij", "💎 Prestij"]] as const).map(([k, label]) => (
+          <button key={k} className={tab === k ? "primary" : ""} aria-pressed={tab === k} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "kariyer" ? <CareerProgress /> : <PrestigeTab />}
+    </div>
+  );
+}
+
+function CareerProgress() {
   const { state } = useGame();
   const need = xpNeeded(state.level);
   const pct = Math.min(100, Math.round((state.xp / need) * 100));
