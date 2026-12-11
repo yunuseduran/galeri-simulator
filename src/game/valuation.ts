@@ -1,5 +1,6 @@
 import type { Car, MarketModifier, PartKey } from "../types";
 import { PART_KEYS } from "../types";
+import { plateBonus } from "./plates";
 
 const CURRENT_YEAR = 2026;
 
@@ -62,6 +63,9 @@ export function carValue(car: Car, modifiers: MarketModifier[] = [], day = 0): n
   for (const m of modifiers) {
     if (m.segment === car.segment && m.untilDay >= day) v *= m.factor;
   }
+
+  // Özel plaka
+  if (car.plate) v += plateBonus(car.plate.value, Math.max(0, v));
 
   return Math.max(30000, Math.round(v / 1000) * 1000);
 }

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React, { useEffect, useRef, useState } from "react";
 
 /**
@@ -110,7 +111,8 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  // body'ye taşınır: üst çubuk ve alt tuşlar pencerenin üstüne binmesin
+  return createPortal(
     <div
       className="modal-overlay"
       onMouseDown={(e) => {
@@ -121,7 +123,8 @@ export function Modal({
         {title && <h2>{title}</h2>}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

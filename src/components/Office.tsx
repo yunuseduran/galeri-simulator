@@ -2,6 +2,7 @@ import { STAFF_DEFS, type StaffRole } from "../types";
 import { LOAN_OFFERS, MAX_ACTIVE_LOANS, canTakeLoan } from "../game/bank";
 import { fmtMoney, useGame } from "../game/state";
 import { sfx } from "../game/sound";
+import { Notary } from "./Plates";
 import { OfficeScene } from "./scenes/TabScenes";
 
 export function Office() {
@@ -134,6 +135,7 @@ export function Office() {
       <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
         Maaşlar haftalık kira ile birlikte ödenir. Her rolden bir kişi çalıştırabilirsiniz.
       </p>
+      <Notary />
     </div>
   );
 }

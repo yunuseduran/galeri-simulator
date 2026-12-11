@@ -10,7 +10,7 @@
     "export:unity": "esbuild scripts/export-unity.ts --bundle --platform=node --format=cjs --outfile=scripts/.export-unity.cjs && node scripts/.export-unity.cjs",
     "test:luxury": "esbuild scripts/test-luxury.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-luxury.cjs && node scripts/.test-luxury.cjs",
     "test:nego": "esbuild scripts/test-negotiation.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-nego.cjs && node scripts/.test-nego.cjs",
-    "test": "npm run test:luxury && npm run test:nego &&npm run test:legal && npm run test:exchange && npm run test:buy-sur && npm run test:hub && npm run test:cloud-logic && npm run test:compete-logic && npm run test:cases && npm run test:cases-state && npm run test:start && npm run test:listing && npm run test:photos && npm run test:exchange-sim && npm run test:splash",
+    "test": "npm run test:luxury && npm run test:nego &&npm run test:legal && npm run test:exchange && npm run test:buy-sur && npm run test:hub && npm run test:cloud-logic && npm run test:compete-logic && npm run test:cases && npm run test:cases-state && npm run test:start && npm run test:listing && npm run test:photos && npm run test:exchange-sim && npm run test:splash && npm run test:trade",
     "test:exchange": "esbuild scripts/test-exchange.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-exchange.cjs && node scripts/.test-exchange.cjs",
     "test:legal": "esbuild scripts/test-legal-senet.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-legal.cjs && node scripts/.test-legal.cjs",
     "db:migrate": "node scripts/db-migrate.cjs",
@@ -26,7 +26,8 @@
     "test:exchange-sim": "esbuild scripts/test-exchange-sim.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-exchange-sim.cjs && node scripts/.test-exchange-sim.cjs",
     "test:listing": "esbuild scripts/test-listing.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-listing.cjs --log-override:empty-import-meta=silent && node scripts/.test-listing.cjs",
     "test:photos": "esbuild scripts/test-photos.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-photos.cjs --log-override:empty-import-meta=silent && node scripts/.test-photos.cjs",
-    "test:splash": "esbuild scripts/test-splash.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-splash.cjs && node scripts/.test-splash.cjs"
+    "test:splash": "esbuild scripts/test-splash.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-splash.cjs && node scripts/.test-splash.cjs",
+    "test:trade": "esbuild scripts/test-trade.ts --bundle --platform=node --format=cjs --outfile=scripts/.test-trade.cjs --log-override:empty-import-meta=silent && node scripts/.test-trade.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.4.0",

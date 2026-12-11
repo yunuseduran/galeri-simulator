@@ -6,6 +6,7 @@ import { dismissCloudNotice, useCloudStatus } from "../game/cloud";
 import { titleFor, xpNeeded } from "../game/career";
 import { travelCostMultiplier } from "../game/facilities";
 import { isMuted, setMuted, sfx } from "../game/sound";
+import { weekdayShort } from "../game/bazaar";
 import { compactMoney } from "./compactMoney";
 import { Modal } from "./ui";
 import { TurkeyMap } from "./TurkeyMap";
@@ -108,7 +109,7 @@ export function TopBar() {
             {state.day}
             <span className="hide-m">. gün — </span>
             <span className="only-m"> · </span>
-            {String(state.hour).padStart(2, "0")}:00
+            {weekdayShort(state.day)} {String(state.hour).padStart(2, "0")}:00
           </span>
         </div>
         <div className="stat">

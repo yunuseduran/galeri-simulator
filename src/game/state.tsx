@@ -64,6 +64,32 @@ import {
   settlementAmount,
 } from "./cases";
 import type { HearingResult } from "./cases";
+import { DANISMAN_BASE, danismanSaleChance } from "./advisor";
+import { BOOST_DAYS, boostCost, photoCost } from "./listingPlan";
+import { dropPrices, MAX_FAVS } from "./listingSearch";
+import {
+  customPlatePrice,
+  ensurePlates,
+  makePlate,
+  ownsPlate,
+  PLATE_BOOK_MAX,
+  PLATE_DETACH_FEE,
+  plateLabel,
+  validatePlate,
+} from "./plates";
+import {
+  BAZAAR_END_HOUR,
+  BAZAAR_FEE,
+  BAZAAR_MAX_CARS,
+  bazaarBlock,
+  bazaarListings,
+  isWeekend,
+  makeBuyers,
+  stallBlock,
+  weekdayIndex,
+  weekdayName,
+  weekOf,
+} from "./bazaar";
 import { chance, randInt, roundMoney, uid } from "./rng";
 import { currentUser, saveKeyFor } from "./auth";
 import { isCloudReloading, queueSave } from "./cloud";
@@ -115,6 +141,16 @@ export type Action =
     }
   | { type: "SET_ASKING"; carId: string; price: number }
   | { type: "SET_LISTED"; carId: string; listed: boolean }
+  | { type: "PUBLISH_LISTING"; carId: string; price: number; photo: boolean; boost: boolean }
+  | { type: "TOGGLE_FAV"; listingId: string }
+  | { type: "PLATE_BUY"; offerId: string }
+  | { type: "PLATE_CUSTOM"; city: number; letters: string; digits: string }
+  | { type: "PLATE_ATTACH"; plateId: string; carId: string }
+  | { type: "PLATE_DETACH"; carId: string }
+  | { type: "BAZAAR_OPEN"; carIds: string[] }
+  | { type: "BAZAAR_SELL"; buyerId: string }
+  | { type: "BAZAAR_ASK"; buyerId: string }
+  | { type: "BAZAAR_PASS"; buyerId: string }
   | { type: "START_JOB"; carId: string; job: Omit<WorkshopJob, "id" | "carId"> }
   | {
       type: "CUSTOMER_DEAL";
@@ -159,7 +195,7 @@ const LISTING_CAP = 1200;
 function stockListings(s: GameState, extra: number): void {
   const counts = new Map<number, number>();
   // galeriye gelen satıcılar ilan sayısına ve üst sınıra sayılmaz
-  const regular = s.listings.filter((l) => !l.walkIn);
+  const regular = s.listings.filter((l) => !l.walkIn && !l.bazaar);
   for (const l of regular) counts.set(l.cityPlate, (counts.get(l.cityPlate) ?? 0) + 1);
   for (const c of CITIES) {
     for (let n = counts.get(c.plate) ?? 0; n < MIN_PER_CITY; n++) {
@@ -239,6 +275,10 @@ export function newGameState(
     lawyerXp: 0,
     exchange: initialExchange(),
     exports: [],
+    plates: [],
+    plateOffers: null,
+    bazaar: null,
+    lastBazaarWeek: -1,
     log: [
       {
         day: 1,
@@ -264,6 +304,7 @@ export function newGameState(
   };
   stockListings(base, 60);
   refreshExportOffers(base);
+  ensurePlates(base);
   return base;
 }
 
@@ -295,6 +336,10 @@ const emptyState: GameState = {
   lawyerXp: 0,
   exchange: initialExchange(),
   exports: [],
+  plates: [],
+  plateOffers: null,
+  bazaar: null,
+  lastBazaarWeek: -1,
   log: [],
   stats: {
     carsBought: 0,
@@ -324,17 +369,7 @@ export function defaultAsk(value: number): number {
 
 /** Danışman primi (satış fiyatının oranı) */
 export const DANISMAN_FEE = 0.02;
-/** Danışmanın günlük satış olasılığı (rastgele bir ilanlı araç seçilir, fiyat çarpanıyla çarpılır; simülasyonla ayarlandı).
- *  Günde tek zar: galeri büyüdükçe satış katlanmaz. */
-export const DANISMAN_BASE = 0.3;
-
-/** Danışmanın satış olasılığı çarpanı: fiyat oranı makulse 1, pahalılaştıkça düşer */
-export function danismanSaleChance(ratio: number): number {
-  if (ratio <= 1.1) return 1;
-  if (ratio <= 1.2) return 0.5;
-  if (ratio <= 1.35) return 0.15;
-  return 0;
-}
+export { DANISMAN_BASE, danismanSaleChance };
 
 /**
  * Aracı satar: para, senet, istatistik, hukuki dava, itibar, XP ve başarımlar.
@@ -639,7 +674,7 @@ function reducer(state: GameState, action: Action): GameState {
       const li = s.listings.findIndex((x) => x.id === action.listingId);
       if (li < 0) return state;
       const l = s.listings[li];
-      if (l.walkIn && s.currentCity !== s.homeCity) return state; // galeriye gelen satıcıyla yalnız galerideyken anlaşılır
+      if ((l.walkIn || l.bazaar) && s.currentCity !== s.homeCity) return state; // galeriye gelen satıcıyla yalnız galerideyken anlaşılır
       const inGarageCount = s.inventory.length;
       if (inGarageCount >= s.gallerySlots) return state;
 
@@ -751,6 +786,137 @@ function reducer(state: GameState, action: Action): GameState {
       const o = s.inventory.find((x) => x.car.id === action.carId);
       if (!o || !!o.listed === action.listed) return state;
       o.listed = action.listed;
+      return s;
+    }
+
+    case "PUBLISH_LISTING": {
+      const s = clone(state);
+      const o = s.inventory.find((x) => x.car.id === action.carId);
+      const price = Math.round(action.price);
+      if (!o || !(price > 0)) return state;
+      const value = carValue({ ...o.car, hiddenFaults: [] }, s.marketModifiers, s.day);
+      const photo = action.photo && !o.photo;
+      const boost = action.boost && (o.boostUntil ?? 0) <= s.day;
+      const cost = (photo ? photoCost(value) : 0) + (boost ? boostCost(value) : 0);
+      if (cost > 0 && s.money < cost) return state;
+      s.money -= cost;
+      o.totalSpent += cost;
+      o.askingPrice = price;
+      o.listed = true;
+      if (photo) o.photo = true;
+      if (boost) o.boostUntil = s.day + BOOST_DAYS;
+      s.customers = s.customers.map((c) => (c.carId === o.car.id ? clampToAsk(c, price) : c));
+      if (cost > 0) {
+        const extras = [photo && "profesyonel fotoğraf", boost && `${BOOST_DAYS} gün öne çıkarma`].filter(Boolean).join(" ve ");
+        log(s, { text: `📢 ${o.car.brand} ${o.car.model} ilanı için ${extras} alındı.`, amount: -cost, kind: "gider" });
+      }
+      return s;
+    }
+
+    case "TOGGLE_FAV": {
+      const s = clone(state);
+      const l = s.listings.find((x) => x.id === action.listingId);
+      if (!l || (!l.fav && s.listings.filter((x) => x.fav).length >= MAX_FAVS)) return state;
+      l.fav = !l.fav;
+      return s;
+    }
+
+    case "PLATE_BUY": {
+      const s = clone(state);
+      const items = s.plateOffers?.items ?? [];
+      const p = items.find((x) => x.id === action.offerId);
+      if (!p || s.money < p.price || s.plates.length >= PLATE_BOOK_MAX || ownsPlate(s, p)) return state;
+      s.money -= p.price;
+      s.plates.push(makePlate(p, p.price));
+      s.plateOffers = { ...s.plateOffers!, items: items.filter((x) => x.id !== p.id) };
+      log(s, { text: `🔖 Noterden ${plateLabel(p)} plakası alındı.`, amount: -p.price, kind: "gider" });
+      return s;
+    }
+
+    case "PLATE_CUSTOM": {
+      const s = clone(state);
+      const p = { city: action.city, letters: action.letters, digits: action.digits };
+      if (validatePlate(p) || ownsPlate(s, p) || s.plates.length >= PLATE_BOOK_MAX) return state;
+      const price = customPlatePrice(p);
+      if (s.money < price) return state;
+      s.money -= price;
+      s.plates.push(makePlate(p, price));
+      log(s, { text: `🔖 Kendi plakanı çıkarttın: ${plateLabel(p)}.`, amount: -price, kind: "gider" });
+      return s;
+    }
+
+    case "PLATE_ATTACH": {
+      const s = clone(state);
+      const o = s.inventory.find((x) => x.car.id === action.carId);
+      const p = s.plates.find((x) => x.id === action.plateId);
+      if (!o || !p || o.car.plate || !isAvailable(o, s.day)) return state;
+      s.plates = s.plates.filter((x) => x.id !== p.id);
+      o.car.plate = p;
+      o.totalSpent += p.cost;
+      log(s, { text: `🔖 ${plateLabel(p)} plakası ${o.car.brand} ${o.car.model} aracına takıldı.`, kind: "info" });
+      return s;
+    }
+
+    case "PLATE_DETACH": {
+      const s = clone(state);
+      const o = s.inventory.find((x) => x.car.id === action.carId);
+      const p = o?.car.plate;
+      if (!o || !p || !isAvailable(o, s.day) || s.plates.length >= PLATE_BOOK_MAX || s.money < PLATE_DETACH_FEE) return state;
+      s.money -= PLATE_DETACH_FEE;
+      o.totalSpent -= p.cost;
+      o.car.plate = undefined;
+      s.plates.push(p);
+      log(s, { text: `🔖 ${plateLabel(p)} plakası söküldü, deftere kondu.`, amount: -PLATE_DETACH_FEE, kind: "gider" });
+      return s;
+    }
+
+    case "BAZAAR_OPEN": {
+      const s = clone(state);
+      if (bazaarBlock(s)) return state;
+      const ids = [...new Set(action.carIds)];
+      const stall = s.inventory.filter((o) => ids.includes(o.car.id));
+      const fee = ids.length * BAZAAR_FEE;
+      if (ids.length > BAZAAR_MAX_CARS || stall.length !== ids.length || (fee > 0 && s.money < fee)) return state;
+      if (stall.some((o) => stallBlock(s, o))) return state;
+      s.money -= fee;
+      for (const o of stall) o.totalSpent += BAZAAR_FEE;
+      s.hour = BAZAAR_END_HOUR;
+      s.lastBazaarWeek = weekOf(s.day);
+      s.bazaar = { day: s.day, buyers: makeBuyers(s, stall), sold: 0, income: 0 };
+      s.listings = [...s.listings.filter((l) => !l.bazaar), ...bazaarListings(s)];
+      log(s, {
+        text: fee > 0 ? `🏪 Oto pazarında ${ids.length} araçlık tezgâh açtın.` : "🏪 Oto pazarını gezmeye çıktın.",
+        amount: fee > 0 ? -fee : undefined,
+        kind: fee > 0 ? "gider" : "info",
+      });
+      return s;
+    }
+
+    case "BAZAAR_SELL":
+    case "BAZAAR_ASK":
+    case "BAZAAR_PASS": {
+      const s = clone(state);
+      const bz = s.bazaar;
+      const b = bz?.buyers[0]; // alıcılar sırayla gelir
+      if (!bz || bz.day !== s.day || !b || b.id !== action.buyerId) return state;
+      const oi = s.inventory.findIndex((x) => x.car.id === b.carId);
+      if (oi < 0 || stallBlock(s, s.inventory[oi])) {
+        bz.buyers.shift(); // araç bu arada gitti ya da satılamaz oldu
+        return s;
+      }
+      if (action.type === "BAZAAR_PASS") bz.buyers.shift();
+      else if (action.type === "BAZAAR_ASK") {
+        if (b.asked) return state;
+        b.asked = true;
+        if (b.mood === "artir") b.offer = b.max;
+        else if (b.mood === "git") bz.buyers.shift();
+      } else {
+        const price = Math.min(b.offer, s.inventory[oi].askingPrice);
+        completeSale(s, oi, price, { buyerName: b.name, via: "musteri" });
+        bz.sold++;
+        bz.income += price;
+        bz.buyers = bz.buyers.filter((x) => x.carId !== b.carId);
+      }
       return s;
     }
 
@@ -1067,7 +1233,7 @@ function reducer(state: GameState, action: Action): GameState {
         return s;
       }
 
-      const gross = Math.round((carValue(car, s.marketModifiers, s.day) * offer.premium) / 1000) * 1000;
+      const gross = Math.round((carValue({ ...car, plate: undefined }, s.marketModifiers, s.day) * offer.premium) / 1000) * 1000;
       const net = Math.round(gross * (1 - EXPORT_COMMISSION));
       const profit = net - o.totalSpent;
       s.money += net;
@@ -1470,7 +1636,19 @@ function reducer(state: GameState, action: Action): GameState {
       }
 
       // İlanlar: süresi dolanlar gider, yenileri gelir
+      for (const l of s.listings) {
+        if (l.fav && !l.negotiationDead && l.expiresDay <= s.day)
+          log(s, { text: `⭐ Favorindeki ${l.car.year} ${l.car.brand} ${l.car.model} ilanı kalktı.`, kind: "info" });
+      }
       s.listings = s.listings.filter((l) => l.expiresDay > s.day && !l.negotiationDead);
+      dropPrices(s.listings, s.day);
+      ensurePlates(s);
+      s.bazaar = null;
+      if (isWeekend(s.day) && s.lastBazaarWeek !== weekOf(s.day)) {
+        log(s, { text: `🏪 Bugün ${weekdayName(s.day)}: oto pazarı kuruldu! İlanlar ekranından saat 14.00'ten önce katıl.`, kind: "olay" });
+      } else if (weekdayIndex(s.day) === 4) {
+        log(s, { text: "🏪 Yarın oto pazarı kuruluyor. Satmak istediğin araçları hazırla.", kind: "olay" });
+      }
       stockListings(s, randInt(30, 50));
 
       // Aracını satmaya galeriye gelen satıcı (aynı anda en çok 2)
@@ -1605,6 +1783,10 @@ export function migrateSave(parsed: GameState): GameState | null {
     parsed.exchange = ensureExchange(parsed.exchange, parsed.day);
     parsed.stats.exchangeProfit = parsed.stats.exchangeProfit ?? 0;
     parsed.exports = parsed.exports ?? [];
+    parsed.bazaar = parsed.bazaar ?? null;
+    parsed.lastBazaarWeek = parsed.lastBazaarWeek ?? -1;
+    parsed.plateOffers = parsed.plateOffers ?? null;
+    ensurePlates(parsed);
     refreshExportOffers(parsed);
     // Eski kayıtlarda her ile en az MIN_PER_CITY ilan olsun
     stockListings(parsed, 40);

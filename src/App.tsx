@@ -25,6 +25,7 @@ import { startDuelWatcher, useMyTrophies } from "./game/compete";
 import { tierOf } from "./game/tiers";
 import { peekPendingInvite, takePendingInvite } from "./game/pendingInvite";
 import { JoinInvite } from "./components/JoinInvite";
+import { bazaarBlock } from "./game/bazaar";
 import { sfx } from "./game/sound";
 
 const PANEL_TITLES: Record<PanelKey, string> = {
@@ -201,7 +202,14 @@ export default function App() {
       badge: state.inventory.length > 0 ? String(state.inventory.length) : undefined,
       badgeBg: "var(--blue)",
     },
-    { key: "pazar", emoji: "🛒", label: "İlanlar" },
+    {
+      key: "pazar",
+      emoji: "🛒",
+      label: "İlanlar",
+      // hafta sonu oto pazarı açık
+      badge: bazaarBlock(state) === null ? "Pazar" : undefined,
+      badgeBg: "var(--red)",
+    },
     { key: "tesis", emoji: "🏗️", label: "Tesis" },
     {
       key: "atolye",

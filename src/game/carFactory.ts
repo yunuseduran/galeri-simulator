@@ -154,6 +154,7 @@ export function generateListing(day: number, preferCity?: number, luxury = false
     minPrice,
     honest: chance(0.75),
     expiresDay: day + randInt(2, 6),
+    listedDay: day,
     expertised: false,
     testDriven: false,
     negotiationDead: false,

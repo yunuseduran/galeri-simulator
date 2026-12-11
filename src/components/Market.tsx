@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import type { Listing } from "../types";
 import { cityByPlate, roadDistance } from "../data/cities";
 import { LEGAL_LABELS } from "../types";
@@ -26,7 +26,11 @@ import { ChatBox, MoneyInput } from "./ui";
 import { TestDrive3D } from "./TestDrive3D";
 import { sfx } from "../game/sound";
 import { travelCostMultiplier } from "../game/facilities";
+import { EMPTY_QUERY, filterListings, isFiltering, MAX_FAVS } from "../game/listingSearch";
 import { AuctionBanner } from "./Auction";
+import { Bazaar, BazaarCard } from "./Bazaar";
+import { ListingSearch } from "./ListingSearch";
+import { CarPlate } from "./Plates";
 import { MarketScene } from "./scenes/TabScenes";
 
 const MOOD_LABELS = { acil: "🔥 Acil satılık", normal: "Satılık", sabirli: "💎 Sahibi acelesiz" };
@@ -38,9 +42,20 @@ const MOOD_LABELS = { acil: "🔥 Acil satılık", normal: "Satılık", sabirli:
 export function Market() {
   const { state } = useGame();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [bazaar, setBazaar] = useState(false);
+  const [query, setQuery] = useState(EMPTY_QUERY);
+  const [limit, setLimit] = useState(40);
+  const lazyQuery = useDeferredValue(query);
+  const filtering = isFiltering(lazyQuery);
+  // pazar araçları oto pazarı ekranında gösterilir
+  const listings = useMemo(() => state.listings.filter((l) => !l.bazaar), [state.listings]);
+  const found = useMemo(
+    () => (filtering ? filterListings({ ...state, listings }, lazyQuery) : []),
+    [filtering, lazyQuery, listings, state.currentCity, state.day, state.money]
+  );
 
   const shelves = useMemo(() => {
-    const withKm = state.listings.map((l) => ({
+    const withKm = listings.map((l) => ({
       l,
       km: roadDistance(state.currentCity, l.cityPlate),
     }));
@@ -68,7 +83,7 @@ export function Market() {
       { key: "near", title: "🚗 Yakın iller (≤300 km)", items: near, note: "Kısa yol, düşük masraf" },
       { key: "far", title: "🗺️ Uzak iller", items: far, note: "Uzun yol ama bazen en iyi fiyatlar burada" },
     ];
-  }, [state.listings, state.currentCity, state.money >= LUXURY_UNLOCK_MONEY]);
+  }, [listings, state.currentCity, state.money >= LUXURY_UNLOCK_MONEY]);
 
   const open = openId ? state.listings.find((l) => l.id === openId) ?? null : null;
 
@@ -76,9 +91,20 @@ export function Market() {
     return (
       <div className="subview">
         <button className="small back-btn" onClick={() => setOpenId(null)}>
-          ← Raflara Dön
+          {open.bazaar ? "← Oto Pazarına Dön" : "← İlanlara Dön"}
         </button>
         <ListingDetail listing={open} onClose={() => setOpenId(null)} />
+      </div>
+    );
+  }
+
+  if (bazaar) {
+    return (
+      <div className="subview">
+        <button className="small back-btn" onClick={() => setBazaar(false)}>
+          ← İlanlara Dön
+        </button>
+        <Bazaar onListing={(l) => setOpenId(l.id)} />
       </div>
     );
   }
@@ -88,13 +114,41 @@ export function Market() {
       <div className="card scene-banner" style={{ padding: 8, marginBottom: 12 }}>
         <MarketScene />
       </div>
+      <BazaarCard onOpen={() => setBazaar(true)} />
       <AuctionBanner />
-      <div className="row between" style={{ marginBottom: 6 }}>
-        <strong>{state.listings.length} ilan · raflarda gezin →</strong>
-        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Her gün yeni ilanlar düşer.</span>
-      </div>
+      <ListingSearch
+        query={query}
+        listings={listings}
+        count={filtering ? found.length : listings.length}
+        onChange={(q) => {
+          setQuery(q);
+          setLimit(40);
+        }}
+      />
 
-      {shelves.map((s) => (
+      {filtering && (
+        <>
+          {found.length === 0 && (
+            <div className="empty">
+              {lazyQuery.quick.includes("favori")
+                ? "Favorin yok. Beğendiğin ilanda ☆ işaretine dokun."
+                : "Bu aramaya uyan ilan yok. Süzgeçleri azaltmayı dene."}
+            </div>
+          )}
+          <div className="market-grid">
+            {found.slice(0, limit).map(({ l, km }) => (
+              <ShelfCard key={l.id} listing={l} km={km} onOpen={() => { sfx.click(); setOpenId(l.id); }} />
+            ))}
+          </div>
+          {found.length > limit && (
+            <button style={{ width: "100%", minHeight: 44 }} onClick={() => setLimit(limit + 40)}>
+              Daha fazla göster ({found.length - limit})
+            </button>
+          )}
+        </>
+      )}
+
+      {!filtering && shelves.map((s) => (
         <div className="shelf" key={s.key}>
           <div className="shelf-head">
             <strong>{s.title}</strong>
@@ -126,7 +180,8 @@ function ShelfCard({ listing, km, onOpen }: { listing: Listing; km: number; onOp
   const car = listing.car;
   const moodClass = listing.sellerMood === "acil" ? "red" : listing.sellerMood === "sabirli" ? "blue" : "";
   return (
-    <div className="shelf-card" onClick={onOpen} role="button" tabIndex={0}>
+    <div className="shelf-card" onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} role="button" tabIndex={0}>
+      <FavButton listing={listing} />
       <CarPhoto car={car} variant="thumb" />
       <div className="shelf-title">
         {car.year} {car.brand} {car.model}
@@ -144,8 +199,32 @@ function ShelfCard({ listing, km, onOpen }: { listing: Listing; km: number; onOp
         {listing.expertised && <span className="tag green">🔍</span>}
         {listing.testDriven && <span className="tag green">🛞</span>}
       </div>
-      <div className="shelf-price">{fmtMoney(listing.askingPrice)}</div>
+      <div className="shelf-price">
+        {listing.firstPrice && <s>{fmtMoney(listing.firstPrice)}</s>}
+        {fmtMoney(listing.askingPrice)}
+      </div>
     </div>
+  );
+}
+
+function FavButton({ listing }: { listing: Listing }) {
+  const { state, dispatch } = useGame();
+  const full = !listing.fav && state.listings.filter((l) => l.fav).length >= MAX_FAVS;
+  return (
+    <button
+      className={`fav-btn${listing.fav ? " on" : ""}`}
+      aria-label={listing.fav ? "Favoriden çıkar" : "Favoriye ekle"}
+      aria-pressed={!!listing.fav}
+      title={full ? `En çok ${MAX_FAVS} favori` : undefined}
+      disabled={full}
+      onClick={(e) => {
+        e.stopPropagation();
+        dispatch({ type: "TOGGLE_FAV", listingId: listing.id });
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {listing.fav ? "★" : "☆"}
+    </button>
   );
 }
 
@@ -274,6 +353,9 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
         {listing.sellerType === "sahibinden" ? "Sahibinden" : "Galeriden"}) · {MOOD_LABELS[listing.sellerMood]}
       </div>
 
+      <div className="row" style={{ marginBottom: 8 }}>
+        <CarPlate car={car} city={listing.cityPlate} />
+      </div>
       <CarSpecs car={car} fullInfo={listing.expertised} declaredHonest={listing.honest} />
 
       {listing.legalChecked && (
@@ -294,7 +376,10 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
       )}
 
       <div className="row between" style={{ margin: "12px 0" }}>
-        <span className="price">İstenen: {fmtMoney(listing.askingPrice)}</span>
+        <span className="price">
+          İstenen: {fmtMoney(listing.askingPrice)}
+          {listing.firstPrice && <s className="old-price">{fmtMoney(listing.firstPrice)}</s>}
+        </span>
         {transportKm > 0 && (
           <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
             Nakliye ({transportKm} km): ~{fmtMoney(transportCost)} — ya da kendin sür, bedava
@@ -329,15 +414,15 @@ export function ListingDetail({ listing, onClose }: { listing: Listing; onClose:
             >
               🔍 Ekspertiz ({fmtMoney(expCost)}, 1 saat)
             </button>
-            <button
+            {!listing.bazaar && <button
               disabled={listing.legalChecked || state.money < legalCost(state, LEGAL_CHECK_COST)}
               onClick={() => dispatch({ type: "LEGAL_CHECK", listingId: listing.id })}
             >
               ⚖️ Hukuki Sorgu ({fmtMoney(legalCost(state, LEGAL_CHECK_COST))})
-            </button>
-            <button disabled={dead} onClick={() => setDriving(true)}>
+            </button>}
+            {!listing.bazaar && <button disabled={dead} onClick={() => setDriving(true)}>
               🛞 Test Sürüşü (3D)
-            </button>
+            </button>}
             {!nego && !dead && (
               <button className="primary" onClick={startNego}>
                 💬 Pazarlığa Otur

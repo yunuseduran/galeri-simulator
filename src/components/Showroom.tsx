@@ -6,15 +6,19 @@ import { carValue, perceivedValue } from "../game/valuation";
 import { priceRatio } from "../game/customers";
 import { CarSpecs } from "./CarSpecs";
 import { CarPhoto } from "./CarPhoto";
-import { Modal, MoneyInput } from "./ui";
+import { CarPlate, PlateSlot } from "./Plates";
+import { PublishListing } from "./PublishListing";
+import { Modal } from "./ui";
 import { ShowroomScene } from "./scenes/TabScenes";
 
 export function Showroom() {
   const { state, dispatch } = useGame();
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [publishId, setPublishId] = useState<string | null>(null);
   const [wholesaleId, setWholesaleId] = useState<string | null>(null);
 
   const detail = detailId ? state.inventory.find((o) => o.car.id === detailId) : null;
+  const publish = publishId ? state.inventory.find((o) => o.car.id === publishId) : null;
   const wholesale = wholesaleId ? state.inventory.find((o) => o.car.id === wholesaleId) : null;
 
   return (
@@ -45,9 +49,12 @@ export function Showroom() {
             owned={o}
             onDetail={() => setDetailId(o.car.id)}
             onWholesale={() => setWholesaleId(o.car.id)}
+            onPublish={() => setPublishId(o.car.id)}
           />
         ))}
       </div>
+
+      {publish && <PublishListing owned={publish} onClose={() => setPublishId(null)} />}
 
       {detail && (
         <Modal
@@ -56,6 +63,7 @@ export function Showroom() {
           wide
         >
           <CarSpecs car={detail.car} fullInfo />
+          <PlateSlot owned={detail} />
           <div className="card" style={{ background: "var(--bg2)", marginTop: 10 }}>
             <div className="row between" style={{ fontSize: 13.5 }}>
               <span>Alış: {fmtMoney(detail.boughtPrice)}</span>
@@ -108,10 +116,12 @@ function OwnedCard({
   owned,
   onDetail,
   onWholesale,
+  onPublish,
 }: {
   owned: OwnedCar;
   onDetail: () => void;
   onWholesale: () => void;
+  onPublish: () => void;
 }) {
   const { state, dispatch } = useGame();
   const car = owned.car;
@@ -120,7 +130,7 @@ function OwnedCard({
   const inTransit = owned.inTransitUntilDay && owned.inTransitUntilDay > state.day;
   const rented = owned.rental && owned.rental.untilDay > state.day ? owned.rental : null;
   const rate = rentDailyRate(state, owned);
-  const [price, setPrice] = useState(owned.askingPrice);
+  const hint = PRICE_HINTS.find((h) => priceRatio(state, owned) <= h.max)!;
 
   return (
     <div className="card">
@@ -132,6 +142,7 @@ function OwnedCard({
         Alış: {fmtMoney(owned.boughtPrice)} · Maliyet: {fmtMoney(owned.totalSpent)}
       </div>
       <div className="row" style={{ marginBottom: 8 }}>
+        <CarPlate car={car} city={state.homeCity} small />
         <span className="tag">{car.km.toLocaleString("tr-TR")} km</span>
         <span className="tag yellow">Değer: {fmtMoney(pv)}</span>
         {inTransit && <span className="tag blue">🚚 Nakliyede (yarın gelir)</span>}
@@ -155,18 +166,20 @@ function OwnedCard({
         )}
         {interested > 0 && <span className="tag green">👥 {interested} ilgili müşteri</span>}
       </div>
-      <div className="row" style={{ marginBottom: 8 }}>
-        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>İlan fiyatı:</span>
-        <MoneyInput value={price} onChange={setPrice} step={5000} style={{ width: 140 }} ariaLabel="İlan fiyatı" />
-        <button
-          className="small"
-          disabled={price === owned.askingPrice || price <= 0}
-          onClick={() => dispatch({ type: "SET_ASKING", carId: car.id, price })}
-        >
-          Güncelle
+      <div className="row listing-row" style={{ marginBottom: 8 }}>
+        <button className="primary" style={{ minHeight: 44 }} onClick={onPublish}>
+          {owned.listed ? "📢 İlanı düzenle" : "📢 İlana koy"}
         </button>
+        {owned.listed ? (
+          <>
+            <strong style={{ color: "var(--accent2)" }}>{fmtMoney(owned.askingPrice)}</strong>
+            <span className={`tag ${hint.cls}`}>{hint.text}</span>
+            {(owned.boostUntil ?? 0) > state.day && <span className="tag yellow">📣 Önde</span>}
+          </>
+        ) : (
+          <span style={{ fontSize: 12, color: "var(--muted)" }}>İlanda olmayan araca müşteri gelmez.</span>
+        )}
       </div>
-      <ListingRow owned={owned} />
       <div className="row">
         <button className="small" onClick={onDetail}>
           📋 Detay
@@ -200,27 +213,3 @@ const PRICE_HINTS: { max: number; text: string; cls: string }[] = [
   { max: 1.35, text: "çok pahalı — nadir müşteri", cls: "red" },
   { max: Infinity, text: "fahiş — müşteri gelmez", cls: "red" },
 ];
-
-/** İlana koy / kaldır ve fiyatın müşteriye etkisi */
-function ListingRow({ owned }: { owned: OwnedCar }) {
-  const { state, dispatch } = useGame();
-  const hint = PRICE_HINTS.find((h) => priceRatio(state, owned) <= h.max)!;
-  return (
-    <div className="row listing-row" style={{ marginBottom: 8 }}>
-      {owned.listed ? (
-        <>
-          <span className="tag green">📢 İlanda</span>
-          <button className="small" onClick={() => dispatch({ type: "SET_LISTED", carId: owned.car.id, listed: false })}>
-            İlandan kaldır
-          </button>
-        </>
-      ) : (
-        <button className="small primary" onClick={() => dispatch({ type: "SET_LISTED", carId: owned.car.id, listed: true })}>
-          📢 İlana koy
-        </button>
-      )}
-      <span className={`tag ${hint.cls}`}>{hint.text}</span>
-      {!owned.listed && <span style={{ fontSize: 12, color: "var(--muted)" }}>İlanda olmayan araca müşteri gelmez.</span>}
-    </div>
-  );
-}

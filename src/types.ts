@@ -128,6 +128,44 @@ export interface Car {
   knownFaults: Fault[];
   cosmetics: Cosmetics;
   cleanliness: number; // 0-100
+  /** Takılı özel plaka */
+  plate?: Plate;
+}
+
+/** Özel plaka (game/plates.ts) */
+export interface Plate {
+  id: string;
+  city: number;
+  letters: string;
+  digits: string;
+  value: number;
+  /** Ödenen tutar */
+  cost: number;
+}
+
+export interface PlateOffer {
+  id: string;
+  city: number;
+  letters: string;
+  digits: string;
+  value: number;
+  price: number;
+  /** Değerinin altında */
+  bargain: boolean;
+}
+
+/** Oto pazarı tezgâhına gelen alıcı */
+export interface BazaarBuyer {
+  id: string;
+  name: string;
+  emoji: string;
+  carId: string;
+  offer: number;
+  /** Çıkabileceği en yüksek tutar */
+  max: number;
+  /** Biraz daha istenirse ne yapar (baştan belli) */
+  mood: "artir" | "kal" | "git";
+  asked: boolean;
 }
 
 export type SellerType = "sahibinden" | "galeriden";
@@ -159,6 +197,15 @@ export interface Listing {
   legalChecked?: boolean;
   /** Aracını satmak için galeriye gelen satıcı (oyuncunun ilinde, kısa süre bekler) */
   walkIn?: boolean;
+  /** Oto pazarında, yalnız bugün */
+  bazaar?: boolean;
+  /** İlana çıktığı gün */
+  listedDay?: number;
+  /** Fiyatı düştüyse ilk fiyatı ve kaç kez düştüğü */
+  firstPrice?: number;
+  drops?: number;
+  /** Oyuncunun favorisi */
+  fav?: boolean;
 }
 
 export type LegalIssue = "haciz" | "rehin" | "sahte";
@@ -309,6 +356,10 @@ export interface OwnedCar {
   askingPrice: number; // vitrindeki satış fiyatı
   /** İlanda mı: müşteri yalnız ilandaki araca gelir, danışman yalnız ilandakini satar */
   listed?: boolean;
+  /** Profesyonel fotoğraf çekildi */
+  photo?: boolean;
+  /** İlan bu güne kadar öne çıkarılmış */
+  boostUntil?: number;
   inTransitUntilDay?: number; // nakliye ile geliyorsa
   /** Çözülmemiş hukuki sorun ve icra tebligatının son günü */
   legal?: LegalIssue;
@@ -461,6 +512,12 @@ export interface GameState {
   lawyerXp: number;
   exchange: ExchangeState;
   exports: ExportOffer[];
+  /** Plaka defteri ve noterin haftalık plakaları */
+  plates: Plate[];
+  plateOffers: { week: number; items: PlateOffer[] } | null;
+  /** Bugünkü oto pazarı tezgâhı */
+  bazaar: { day: number; buyers: BazaarBuyer[]; sold: number; income: number } | null;
+  lastBazaarWeek: number;
   log: LogEntry[];
   stats: {
     carsBought: number;

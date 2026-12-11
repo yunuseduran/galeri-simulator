@@ -64,6 +64,6 @@ export function reconcile(local: LocalSide, cloud: CloudSide | null): "push" | "
 
 /** Buluta giden kayıt: ilanlar (kaydın çoğu) gönderilmez, açılışta yeniden üretilir */
 export function uploadable(state: GameState): GameState {
-  // ilanlar yeniden üretilir; galeriye gelmiş satıcılar korunur (kaybolmasınlar)
-  return { ...state, listings: (state.listings ?? []).filter((l) => l.walkIn) };
+  // ilanlar yeniden üretilir; gelen satıcılar, favoriler ve bugünkü oto pazarı korunur
+  return { ...state, listings: (state.listings ?? []).filter((l) => l.walkIn || l.fav || l.bazaar) };
 }
