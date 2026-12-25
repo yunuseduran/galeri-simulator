@@ -40,7 +40,7 @@ function base(lawyer: boolean, xp = 0): GameState {
   car.hiddenFaults = [];
   s.inventory = [{ car, boughtPrice: 500000, boughtDay: 1, totalSpent: 500000, askingPrice: 700000, legal: "haciz" }];
   const note: Senet = {
-    id: "n1", buyerName: "Ahmet Kaya", carLabel: "2015 Fiat Egea", total: 400000, remaining: 300000, installment: 50000,
+    id: "n1", buyerName: "Ahmet Kaya", carLabel: "2015 Fidan Körfez", total: 400000, remaining: 300000, installment: 50000,
     count: 8, paidCount: 2, intervalDays: 7, nextDueDay: s.day, principalRatio: 0.85, risk: 0.3, missed: 1,
     status: "gecikmis", takenDay: 1,
   } as Senet;
@@ -104,7 +104,7 @@ const nWin = resolveHearing(s, { ...noteCase, strength: 100 }, "itiraz", R(0.0))
 assert(nWin.status === "kazanildi" && nWin.money >= 300000 * 0.8 - 1000 && nWin.money <= 300000, "senet kazanınca kalanın %80-100'ü tahsil");
 assert(resolveHearing(s, { ...noteCase, strength: 0 }, "itiraz", R(0.99)).money === 0, "senet kaybedilince tahsilat yok");
 
-const cust = newCustomerCase(s, "2015 Fiat Egea", "Ayşe Demir", 100000, s.day + 1, R(0.3));
+const cust = newCustomerCase(s, "2015 Fidan Körfez", "Ayşe Demir", 100000, s.day + 1, R(0.3));
 assert(cust.kind === "musteri" && cust.openedDay === s.day + 1 && cust.hearingDay === s.day + 3, "müşteri davası satıştan sonra açılır, 2 gün sonra duruşma");
 const cWin = resolveHearing(s, { ...cust, strength: 100 }, "itiraz", R(0.0));
 const cLose = resolveHearing(s, { ...cust, strength: 0 }, "itiraz", R(0.99));

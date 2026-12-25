@@ -4,7 +4,7 @@ import type { Listing } from "../types";
 import { fmtMoney, useGame } from "../game/state";
 import { BAZAAR_FEE, BAZAAR_MAX_CARS, bazaarBlock, daysToBazaar, isWeekend, stallBlock, weekdayName } from "../game/bazaar";
 import { sfx } from "../game/sound";
-import { CarPhoto } from "./CarPhoto";
+import { CarArt } from "./CarArt";
 
 /** İlan pazarındaki giriş kartı */
 export function BazaarCard({ onOpen }: { onOpen: () => void }) {
@@ -65,7 +65,7 @@ function Setup() {
               disabled={!!why || (!on && sel.length >= BAZAAR_MAX_CARS)}
               onClick={() => setSel(on ? sel.filter((x) => x !== o.car.id) : [...sel, o.car.id])}
             >
-              <CarPhoto car={o.car} variant="thumb" />
+              <CarArt car={o.car} variant="thumb" />
               <strong>
                 {on ? "✅ " : ""}
                 {o.car.year} {o.car.brand} {o.car.model}
@@ -179,7 +179,7 @@ function Stall({ onListing }: { onListing: (l: Listing) => void }) {
         <div className="bazaar-pick">
           {cars.map((l) => (
             <button key={l.id} onClick={() => onListing(l)} disabled={l.negotiationDead}>
-              <CarPhoto car={l.car} variant="thumb" />
+              <CarArt car={l.car} variant="thumb" />
               <strong>
                 {l.car.year} {l.car.brand} {l.car.model}
               </strong>

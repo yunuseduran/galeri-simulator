@@ -43,9 +43,7 @@ Debug.Log($"{r.type}: {r.message} {r.price}");
   `faultTemplates[].driveHint` metinleri ve `drivable` bayrağı aynen kullanılabilir.
 - **Gün döngüsü / olaylar**: `src/game/state.tsx` END_DAY akışı ve `events.ts` — Unity'de
   GameManager'a taşınırken referans olarak web kaynak kodura bakın.
-- **Marka isimleri**: `data.json`'daki gerçek marka/model adları (BMW, Tofaş vb.) yayınlanacak
-  ticari üründe **lisans gerektirir** — mağazaya çıkmadan önce kurgusal adlarla değiştirin
-  (tek yapmanız gereken `data.json`'u düzenlemek).
+- **Marka isimleri**: `data.json`'daki marka/model adları uydurmadır; gerçek üreticilerle ilgisi yoktur.
 
 ## Yeniden dışa aktarma
 

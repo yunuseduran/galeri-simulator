@@ -84,7 +84,7 @@ function withNote(base: GameState, patch: Partial<Senet>): GameState {
   const s = clone(base);
   s.inventory = [];
   const n: Senet = {
-    id: "n1", buyerName: "Ahmet Kaya", carLabel: "2015 Fiat Egea", total: 400000, remaining: 300000, installment: 50000,
+    id: "n1", buyerName: "Ahmet Kaya", carLabel: "2015 Fidan Körfez", total: 400000, remaining: 300000, installment: 50000,
     count: 8, paidCount: 2, intervalDays: 7, nextDueDay: s.day + 1, principalRatio: 0.85, risk: 1, missed: 0,
     status: "aktif", takenDay: 1, ...patch,
   } as Senet;

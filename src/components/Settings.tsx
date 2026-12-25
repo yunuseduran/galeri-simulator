@@ -9,7 +9,6 @@ import { canNotify, remindersOn, setReminders } from "../game/notify";
 import { useMyTrophies } from "../game/compete";
 import { Modal } from "./ui";
 import { PRIVACY_URL } from "../game/invite";
-import { CAR_PHOTOS } from "../data/carPhotos";
 
 export const APP_VERSION = "1.0";
 
@@ -20,7 +19,6 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const trophies = useMyTrophies();
   const [remind, setRemind] = useState(remindersOn());
-  const [credits, setCredits] = useState(false);
 
   async function copyBackup() {
     const json = JSON.stringify(state);
@@ -144,51 +142,16 @@ export function Settings({ onClose }: { onClose: () => void }) {
         ❌ Hesabı Sil
       </button>
 
-      <button style={{ marginTop: 12 }} onClick={() => setCredits(true)}>
-        📷 Görsel kaynakları
-      </button>
+      <p style={{ marginTop: 12, fontSize: 12, color: "var(--muted)" }}>
+        Oyundaki araç marka ve modelleri uydurmadır, gerçek üreticilerle ilgisi yoktur.
+      </p>
       <button style={{ marginTop: 12, marginLeft: 8 }} onClick={() => window.open(PRIVACY_URL, "_blank", "noopener,noreferrer")}>
         🔒 Gizlilik politikası
       </button>
-      {credits && <PhotoCredits onClose={() => setCredits(false)} />}
 
       <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14 }}>
         Oto Baron v{APP_VERSION} · Gün {state.day} · Seviye {state.level}
       </p>
-      <div className="close-row">
-        <button onClick={onClose}>Kapat</button>
-      </div>
-    </Modal>
-  );
-}
-
-/** Fotoğraf lisansları fotoğrafçının adını, lisansı ve kaynağı göstermeyi gerektirir */
-function PhotoCredits({ onClose }: { onClose: () => void }) {
-  return (
-    <Modal title="📷 Görsel kaynakları" onClose={onClose} wide>
-      <p style={{ fontSize: 13, color: "var(--muted)" }}>
-        Araç fotoğrafları Wikimedia Commons'tan, serbest lisanslarla alınmıştır ve yalnız boyutları küçültülmüştür.
-        Fotoğraflar modeli temsil eder; oyundaki aracın kendisi değildir. Markalar sahiplerine aittir.
-      </p>
-      <ul className="credits-list">
-        {Object.entries(CAR_PHOTOS).map(([key, p]) => (
-          <li key={key}>
-            <strong>{key.replace("|", " ")}</strong> — {p.author} ·{" "}
-            {p.licenseUrl ? (
-              <a href={p.licenseUrl} target="_blank" rel="noopener noreferrer">
-                {p.license}
-              </a>
-            ) : (
-              p.license
-            )}{" "}
-            ·{" "}
-            <a href={p.source} target="_blank" rel="noopener noreferrer">
-              kaynak
-            </a>
-            {p.note && <span style={{ color: "var(--muted)" }}> · {p.note}</span>}
-          </li>
-        ))}
-      </ul>
       <div className="close-row">
         <button onClick={onClose}>Kapat</button>
       </div>

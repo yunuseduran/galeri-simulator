@@ -21,7 +21,7 @@ import {
   type SellerNegoState,
 } from "../game/negotiation";
 import { hasBranch } from "../game/company";
-import { CarPhoto } from "./CarPhoto";
+import { CarArt } from "./CarArt";
 import { CarSpecs } from "./CarSpecs";
 import { PriceNudges } from "./PriceNudges";
 import { ChatBox, MoneyInput } from "./ui";
@@ -76,10 +76,10 @@ export function Market({ initialTab }: { initialTab?: string }) {
         items: luxury,
         note:
           state.money >= LUXURY_UNLOCK_MONEY || luxury.length > 0
-            ? "Porsche, Bentley, Maybach, Ferrari… yalnızca büyük sermayeliler için"
+            ? "Fiorenti, Bexley, Royston, Zuffen… yalnızca büyük sermayeliler için"
             : `Kasanız ${(LUXURY_UNLOCK_MONEY / 1_000_000).toFixed(0)} milyon ₺'yi aşınca açılır`,
       },
-      { key: "premium", title: "💎 Üst segment — kasa kodlu araçlar", items: premium, note: "BMW G20/G30, Mercedes W206/G-Kasa, Audi B9…" },
+      { key: "premium", title: "💎 Üst segment", items: premium, note: "Bavera, Sternberg, Auron… kaçıncı nesil olduğu ilanda yazar" },
       { key: "hot", title: "🔥 Fırsat rafı — acil satılıklar", items: hot, note: "Sahibi acele ediyor, pazarlık payı yüksek" },
       { key: "here", title: `📍 Bulunduğun il — ${cityByPlate(state.currentCity).name}`, items: here, note: "Hemen inceleyip pazarlığa oturabilirsin" },
       { key: "near", title: "🚗 Yakın iller (≤300 km)", items: near, note: "Kısa yol, düşük masraf" },
@@ -184,7 +184,7 @@ function ShelfCard({ listing, km, onOpen }: { listing: Listing; km: number; onOp
   return (
     <div className="shelf-card" onClick={onOpen} onKeyDown={(e) => e.key === "Enter" && onOpen()} role="button" tabIndex={0}>
       <FavButton listing={listing} />
-      <CarPhoto car={car} variant="thumb" />
+      <CarArt car={car} variant="thumb" />
       <div className="shelf-title">
         {car.year} {car.brand} {car.model}
         {car.chassis && <span style={{ color: "var(--accent2)" }}> · {car.chassis}</span>}

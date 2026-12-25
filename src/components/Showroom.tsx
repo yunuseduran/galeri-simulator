@@ -5,7 +5,7 @@ import { LEGAL_LABELS } from "../types";
 import { carValue, perceivedValue } from "../game/valuation";
 import { priceRatio } from "../game/customers";
 import { CarSpecs } from "./CarSpecs";
-import { CarPhoto } from "./CarPhoto";
+import { CarArt } from "./CarArt";
 import { CarPlate, PlateSlot } from "./Plates";
 import { PublishListing } from "./PublishListing";
 import { Modal } from "./ui";
@@ -134,7 +134,7 @@ function OwnedCard({
 
   return (
     <div className="card">
-      <CarPhoto car={car} variant="thumb" />
+      <CarArt car={car} variant="thumb" />
       <h3>
         {car.year} {car.brand} {car.model}
       </h3>

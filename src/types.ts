@@ -41,14 +41,18 @@ export const SEGMENT_LABELS: Record<Segment, string> = {
   luks: "Lüks",
 };
 
-/** Kasa (nesil) kodu: model yılı aralığına göre aracın hangi kasa olduğunu belirler (ör. BMW G20) */
+/** Kasa (nesil) kodu: model yılı aralığına göre aracın hangi kasa olduğunu belirler (ör. 2. nesil) */
 export interface ChassisDef {
   code: string;
   minYear: number;
   maxYear: number;
 }
 
+/** Araç görselinin gövde tipi */
+export type BodyType = "sedan" | "hatch" | "suv" | "van" | "classic" | "coupe" | "offroad";
+
 export interface ModelDef {
+  body: BodyType;
   /** Üst segment modellerde kasa kodları */
   chassis?: ChassisDef[];
   brand: string;

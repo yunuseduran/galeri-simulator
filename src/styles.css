@@ -2216,7 +2216,7 @@ table.city-table th {
   background: var(--bg2);
   position: relative;
 }
-.car-photo img {
+.car-photo svg {
   display: block;
   width: 100%;
   height: 100%;
@@ -2228,35 +2228,6 @@ table.city-table th {
 .car-photo.hero {
   aspect-ratio: 16 / 9;
   max-height: 260px;
-}
-.car-photo.fallback {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 34px;
-}
-.car-photo figcaption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 3px 8px;
-  font-size: 10.5px;
-  color: #ddd;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.credits-list {
-  font-size: 12.5px;
-  line-height: 1.6;
-  padding-left: 18px;
-  max-height: 55vh;
-  overflow-y: auto;
-}
-.credits-list a {
-  color: var(--accent);
 }
 
 /* ---- Açılış ekranı ---- */

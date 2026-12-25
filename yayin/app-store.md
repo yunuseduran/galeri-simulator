@@ -81,5 +81,5 @@ Oyundaki para, yatırım ve borsa tamamen sanaldır; gerçek para kazandırmaz.
 - iPhone 6.9" yatay (2868 × 1320): `ekranlar-iphone/`
 - Simge paketin içinde. iPad sürümü yok (yalnız iPhone).
 
-## İncelemede risk
-Oyunda gerçek araba markaları ve fotoğrafları var. Apple, izin belgesi isteyebilir ya da reddedebilir.
+## İçerik hakları (Content Rights)
+Araç marka ve modelleri uydurmadır, araç görselleri oyuna özel çizilmiştir. 3D modeller Kenney (CC0, kamu malı; `public/models/LICENSES.md`).

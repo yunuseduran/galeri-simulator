@@ -1,3 +1,4 @@
+import { renameOldCars } from "./carNames";
 import React, { createContext, useContext, useEffect, useReducer } from "react";
 import type {
   Car,
@@ -1933,6 +1934,7 @@ export function migrateSave(parsed: GameState): GameState | null {
   try {
     if (!parsed || parsed.version !== SAVE_VERSION || !parsed.started) return null;
     if (!Array.isArray(parsed.inventory) || typeof parsed.money !== "number" || !parsed.stats) return null;
+    renameOldCars(parsed); // gerçek marka adları taşıyan eski kayıtlar
     // Eski kayıtlar için yeni alanları doldur
     parsed.loans = parsed.loans ?? [];
     parsed.staff = parsed.staff ?? [];
