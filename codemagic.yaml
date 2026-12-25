@@ -1,0 +1,45 @@
+# iPhone paketi: Codemagic'in bulut Mac'inde derlenir, imzalanır ve TestFlight'a yüklenir.
+# Kurulum adımları: yayin/app-store.md. Yalnız elle başlatılır (Start new build).
+workflows:
+  ios-testflight:
+    name: iPhone TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: otobaron # Codemagic'e eklenen App Store Connect anahtarının adı
+    environment:
+      groups:
+        - otobaron # VITE_SUPABASE_URL ve VITE_SUPABASE_ANON_KEY
+      vars:
+        VITE_STORE_BUILD: "1" # kahve bağışı mağaza sürümünde kapalı
+        VITE_INVITE_ORIGIN: https://galeri-simulator.vercel.app
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.otobaron.app
+      node: 22
+      xcode: 26.4
+    scripts:
+      - name: Ayarları kontrol et
+        script: |
+          set -e
+          : "${VITE_SUPABASE_URL:?otobaron grubunda VITE_SUPABASE_URL eksik}"
+          : "${VITE_SUPABASE_ANON_KEY:?otobaron grubunda VITE_SUPABASE_ANON_KEY eksik}"
+      - name: Paketleri kur
+        script: npm ci
+      - name: Oyunu derle ve iPhone projesine aktar
+        script: npm run build:ios
+      - name: Yapı numarasını artır
+        script: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION = .*;/CURRENT_PROJECT_VERSION = $PROJECT_BUILD_NUMBER;/" ios/App/App.xcodeproj/project.pbxproj
+      - name: İmzayı ayarla
+        script: xcode-project use-profiles --project ios/App/App.xcodeproj
+      - name: Paketi oluştur
+        script: xcode-project build-ipa --project ios/App/App.xcodeproj --scheme App
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

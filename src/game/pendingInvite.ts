@@ -1,5 +1,5 @@
 // Davet linkiyle gelinince kod saklanır; oturum ve oyun hazır olunca katılma penceresi açılır.
-// Web: adres çubuğundaki /davet/KOD. Android: App Link (https://<site>/davet/KOD) → appUrlOpen.
+// Web: adres çubuğundaki /davet/KOD. Android ve iPhone: uygulama linki (https://<site>/davet/KOD) → appUrlOpen.
 
 import { App } from "@capacitor/app";
 import { codeFromUrl } from "./invite";

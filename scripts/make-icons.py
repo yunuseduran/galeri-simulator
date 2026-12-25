@@ -1,4 +1,4 @@
-"""Oto Baron logosundan PNG simgeleri üretir (eski Android sürümleri ve mağaza için).
+"""Oto Baron logosundan PNG simgeleri üretir (eski Android sürümleri, iPhone ve mağaza için).
 
 Çizim src/components/Logo.tsx ile aynıdır (120'lik tuval). Çalıştırma:
     python scripts/make-icons.py
@@ -82,6 +82,14 @@ def main():
     render(512, "full").convert("RGB").save(os.path.join(pub, "icon-512.png"))
     render(192, "square").save(os.path.join(pub, "icon-192.png"))
     render(180, "full").convert("RGB").save(os.path.join(pub, "apple-touch-icon.png"))
+    # iPhone: simgede saydamlık olmaz, köşeleri telefon yuvarlar
+    ios = os.path.join(ROOT, "ios", "App", "App", "Assets.xcassets")
+    render(1024, "full").convert("RGB").save(os.path.join(ios, "AppIcon.appiconset", "AppIcon-512@2x.png"))
+    splash = Image.new("RGB", (2732, 2732), "#0f1420")
+    logo = render(480, "square")
+    splash.paste(logo, ((2732 - 480) // 2, (2732 - 480) // 2), logo)
+    for name in ("splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"):
+        splash.save(os.path.join(ios, "Splash.imageset", name), optimize=True)
     print("simgeler yazıldı")
 
 

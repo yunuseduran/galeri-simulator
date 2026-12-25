@@ -1,4 +1,4 @@
-// Telefon bildirimleri (yalnız Android uygulamasında): oyuncu gelmezse Baron yolunu hatırlatır.
+// Telefon bildirimleri (yalnız Android ve iPhone uygulamasında): oyuncu gelmezse Baron yolunu hatırlatır.
 // Her girişte eski hatırlatmalar silinip yeniden kurulur; o gün giren oyuncuya o gün bildirim gitmez.
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -27,7 +27,7 @@ function enqueue<T>(job: () => Promise<T>, fallback: T): Promise<T> {
 
 const clear = () => LocalNotifications.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) });
 
-/** Hatırlatmaları yeniler; izin yoksa ister (Android en çok iki kez sorar). İzin yoksa false. */
+/** Hatırlatmaları yeniler; izin yoksa ister (Android en çok iki kez, iPhone bir kez sorar). İzin yoksa false. */
 export function syncReminders(trophies: number | null): Promise<boolean> {
   if (!canNotify()) return Promise.resolve(false);
   return enqueue(async () => {
@@ -36,12 +36,15 @@ export function syncReminders(trophies: number | null): Promise<boolean> {
     let perm = (await LocalNotifications.checkPermissions()).display;
     if (perm !== "granted" && perm !== "denied") perm = (await LocalNotifications.requestPermissions()).display;
     if (perm !== "granted") return false;
-    await LocalNotifications.createChannel({
-      id: CHANNEL,
-      name: "Baron yolu",
-      description: "Galerini ziyaret etmen için hatırlatmalar",
-      importance: 3,
-    });
+    // bildirim kanalı yalnız Android'de var; iPhone'da bu çağrı hata verir
+    if (Capacitor.getPlatform() === "android") {
+      await LocalNotifications.createChannel({
+        id: CHANNEL,
+        name: "Baron yolu",
+        description: "Galerini ziyaret etmen için hatırlatmalar",
+        importance: 3,
+      });
+    }
     await LocalNotifications.schedule({
       notifications: reminders(trophies, new Date()).map((r) => ({
         id: r.id,
