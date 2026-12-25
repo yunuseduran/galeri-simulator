@@ -2,13 +2,13 @@
 
 ## Kurulum (bir kez)
 
-### 1. Apple: uygulama kimliği
+### 1. Apple: uygulama kimliği (yapıldı)
 [Identifiers](https://developer.apple.com/account/resources/identifiers/list) → **+** → App IDs → App
 - Description: `Oto Baron`
 - Bundle ID: **Explicit**, `com.otobaron.app`
 - Capabilities: **Associated Domains** kutusunu işaretle (davet linkleri için; işaretlenmezse derleme durur).
 
-### 2. App Store Connect: uygulama kaydı
+### 2. App Store Connect: uygulama kaydı (yapıldı, Apple ID 6852178561)
 [Apps](https://appstoreconnect.apple.com/apps) → **+** → New App
 - Platform: iOS, Name: `Oto Baron`, Primary Language: Turkish, Bundle ID: `com.otobaron.app`, SKU: `otobaron`, Full Access.
 
@@ -18,7 +18,7 @@
 - Issuer ID ve Key ID değerlerini not al. `.p8` dosyasını indir; **yalnız bir kez iner**. Kimseyle paylaşma, projeye koyma.
 
 ### 4. Codemagic
-1. codemagic.io'da GitHub ile giriş yap, **kişisel hesapta** kal (ücretsiz dakikalar takım hesabında yok). `galeri-simulator` deposunu ekle.
+1. **Yapıldı:** depo kişisel hesaba HTTPS adresiyle eklendi (ayda 250 ücretsiz M2 dakikası; takım hesabında yok).
 2. Integrations → **Developer Portal** → anahtar adı tam olarak `otobaron`; Issuer ID, Key ID ve `.p8` dosyasını gir.
 3. codemagic.yaml settings → Code signing identities → **iOS certificates** → Generate certificate → tür **Apple Distribution**.
    Açılan dosyayı indir, şifresiyle birlikte aynı ekrana **Upload certificate** ile yükle. Dosya bir kez iner, yedekle.
@@ -32,8 +32,8 @@ Codemagic → Start new build → dal seç → **iPhone TestFlight**. Biten pake
 Kendi iPhone'unda denemek için TestFlight → Internal Testing grubuna kendini ekle.
 
 ### 6. Davet linkleri
-Apple hesabındaki **Team ID** (Membership details, 10 karakter, gizli değil) gelince
-`public/.well-known/apple-app-site-association` dosyası yazılıp siteye konur. O zamana kadar davet kodu elle girilir.
+`public/.well-known/apple-app-site-association` dosyası Team ID (LYKZV86HKH) ile hazır.
+`otobaron.site` adresi `www` adresine yönlenmemeli; Apple ve Google bu dosyada yönlendirmeyi kabul etmez.
 
 ## Mağaza metinleri
 

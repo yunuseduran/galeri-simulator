@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["LYKZV86HKH.com.otobaron.app"],
+        "components": [{ "/": "/davet/*", "comment": "Özel lig davet linki" }]
+      }
+    ]
+  }
+}
