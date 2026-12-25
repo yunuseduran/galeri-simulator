@@ -5,6 +5,8 @@ import { isMuted, setMuted, sfx } from "../game/sound";
 import { migrateSave, useGame } from "../game/state";
 import { currentUser } from "../game/auth";
 import { deleteAccount } from "../game/cloud";
+import { canNotify, remindersOn, setReminders } from "../game/notify";
+import { useMyTrophies } from "../game/compete";
 import { Modal } from "./ui";
 import { CAR_PHOTOS } from "../data/carPhotos";
 
@@ -15,6 +17,8 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const [muted, setMutedState] = useState(isMuted());
   const [backup, setBackup] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const trophies = useMyTrophies();
+  const [remind, setRemind] = useState(remindersOn());
   const [credits, setCredits] = useState(false);
 
   async function copyBackup() {
@@ -55,6 +59,22 @@ export function Settings({ onClose }: { onClose: () => void }) {
           {muted ? "Kapalı — Aç" : "Açık — Kapat"}
         </button>
       </div>
+
+      {canNotify() && (
+        <div className="row between" style={{ marginBottom: 12 }}>
+          <span>👑 Baron yolu hatırlatmaları</span>
+          <button
+            onClick={async () => {
+              const on = !remind;
+              setRemind(on);
+              const ok = await setReminders(on, trophies);
+              if (on && !ok) setMsg({ ok: false, text: "Bildirim izni kapalı. Telefonun ayarlarından Oto Baron için bildirimleri aç." });
+            }}
+          >
+            {remind ? "Açık — Kapat" : "Kapalı — Aç"}
+          </button>
+        </div>
+      )}
 
       <div className="row between" style={{ marginBottom: 12 }}>
         <span>🎓 Oyun turu</span>
@@ -129,7 +149,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       {credits && <PhotoCredits onClose={() => setCredits(false)} />}
 
       <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 14 }}>
-        Galeri Hayatı Simülatörü v{APP_VERSION} · Gün {state.day} · Seviye {state.level}
+        Oto Baron v{APP_VERSION} · Gün {state.day} · Seviye {state.level}
       </p>
       <div className="close-row">
         <button onClick={onClose}>Kapat</button>

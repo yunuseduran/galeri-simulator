@@ -36,8 +36,8 @@ export function Splash({ ready }: { ready: boolean }) {
       <div className="splash-inner">
         <Logo size={148} animated />
         <h1 className="splash-title">
-          GALERİ HAYATI
-          <span>SİMÜLATÖRÜ</span>
+          OTO BARON
+          <span>GALERİDEN ZİRVEYE</span>
         </h1>
         <p className="splash-sub">{ready ? "Galerin açılıyor…" : "☁️ Bağlanıyor…"}</p>
       </div>

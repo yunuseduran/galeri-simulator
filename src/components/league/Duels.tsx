@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { findDuel, useCompete, type DuelView } from "../../game/compete";
 import { useCloudStatus } from "../../game/cloud";
 import { fmtMoney } from "../../game/state";
-import { TIER_EMOJI } from "../../game/tiers";
+import { TIER_EMOJI, tierOf } from "../../game/tiers";
+import { BaronRoad } from "./BaronRoad";
 import { sfx } from "../../game/sound";
 
 function left(ms: number): string {
@@ -100,12 +101,14 @@ export function Duels() {
           </div>
         </div>
         <div className="sub" style={{ marginBottom: 0, marginTop: 4 }}>
-          {t.next === null ? "Zirvedesin: Efsane!" : `Bir sonraki kümeye ${t.next - cs.trophies} kupa`} · Aynı anda 1, günde en çok 3
+          {t.next === null ? "Zirvedesin: Baron!" : `${tierOf(t.next).label} kümesine ${t.next - cs.trophies} kupa`} · Aynı anda 1, günde en çok 3
           puanlı kapışma · Kazan +30, kaybet −20
         </div>
         {myOpen && <div className="sub" style={{ marginBottom: 0 }}>Açık puanlı kapışman bitince yenisini başlatabilirsin.</div>}
         {msg && <div style={{ color: "var(--red)", fontSize: 13, marginTop: 6 }}>{msg}</div>}
       </div>
+
+      {!cs.loading && <BaronRoad trophies={cs.trophies} />}
 
       {active.map((d) => (
         <ActiveDuel key={d.id} d={d} now={now} />

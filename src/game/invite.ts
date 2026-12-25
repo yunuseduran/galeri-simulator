@@ -24,7 +24,7 @@ export function inviteUrl(code: string): string | null {
 export function inviteText(leagueName: string, code: string): string {
   const url = inviteUrl(code);
   return (
-    `🏁 Galeri Hayatı Simülatörü'nde "${leagueName}" ligime katıl! ` +
+    `🏁 Oto Baron'da "${leagueName}" ligime katıl! ` +
     (url ? `${url} ` : "") +
     `Davet kodu: ${code} (Lig → Özel Ligler → Kodla Katıl)`
   );

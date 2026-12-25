@@ -5,11 +5,12 @@ import { tierLeague, useCloudStatus, useLeague, type LeagueRow } from "../game/c
 import { titleFor } from "../game/career";
 import { fmtMoney, useGame } from "../game/state";
 import { LeagueScene } from "./scenes/TabScenes";
+import { BaronRoad } from "./league/BaronRoad";
 import { Duels } from "./league/Duels";
 import { PrivateLeagues } from "./league/PrivateLeagues";
 import { tierOf } from "../game/tiers";
 
-function PlayersLeague() {
+function PlayersLeague({ onDuel }: { onDuel: () => void }) {
   const { rows: allRows, me, myRank, total, loading, error } = useLeague();
   const [scope, setScope] = useState<"all" | "tier">("all");
   const myTier = tierOf(me?.trophies ?? 0);
@@ -30,6 +31,7 @@ function PlayersLeague() {
 
   return (
     <div>
+      {!loading && cloud.status !== "offline" && <BaronRoad trophies={me?.trophies ?? 0} onDuel={onDuel} />}
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="row between">
           <div>
@@ -95,7 +97,7 @@ function PlayersLeague() {
             </thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.userId} className={r.userId === myId ? "league-row-me" : ""}>
+                <tr key={r.userId} className={(r.userId === myId ? "league-row-me " : "") + (tierOf(r.trophies).group === "Baron" ? "baron-row" : "")}>
                   <td className={i === 0 ? "rank-1" : ""} style={{ whiteSpace: "nowrap" }}>
                     {medal(i)}
                   </td>
@@ -112,7 +114,7 @@ function PlayersLeague() {
                     {fmtMoney(r.totalProfit)}
                   </td>
                   <td>
-                    {tierOf(r.trophies).short} · {r.trophies}🏆
+                    {tierOf(r.trophies).group === "Baron" ? "👑 Baron" : tierOf(r.trophies).short} · {r.trophies}🏆
                   </td>
                 </tr>
               ))}
@@ -124,11 +126,11 @@ function PlayersLeague() {
   );
 }
 
-export function League() {
+export function League({ initialTab }: { initialTab?: string }) {
   const { state } = useGame();
   // davetle katılınca doğrudan Özel Ligler açılır (bir kez; ekran açıldıktan sonra temizlenir)
   const [view, setView] = useState<"players" | "private" | "duels" | "rivals">(() =>
-    sessionStorage.getItem("galeri-league-tab") === "private" ? "private" : "players"
+    sessionStorage.getItem("galeri-league-tab") === "private" ? "private" : initialTab === "duels" ? "duels" : "players"
   );
   useEffect(() => {
     sessionStorage.removeItem("galeri-league-tab");
@@ -182,7 +184,7 @@ export function League() {
         ))}
       </div>
 
-      {view === "players" && <PlayersLeague />}
+      {view === "players" && <PlayersLeague onDuel={() => setView("duels")} />}
       {view === "private" && <PrivateLeagues />}
       {view === "duels" && <Duels />}
 

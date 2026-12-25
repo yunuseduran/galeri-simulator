@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { baronRoad } from "../../game/baron";
 import { currentUser } from "../../game/auth";
 import { openCoffee, SHOW_COFFEE } from "../../game/coffee";
 import { sfx } from "../../game/sound";
@@ -34,13 +35,21 @@ export function PromotionModal({ trophies }: { trophies: number | null }) {
   }, [trophies]);
 
   if (!tier) return null;
+  const baron = tier.group === "Baron";
   return (
-    <Modal title="🎉 Tebrikler, ligi geçtiniz!" onClose={() => setTier(null)}>
+    <Modal title={baron ? "👑 Artık bir Baronsun!" : "🎉 Tebrikler, ligi geçtiniz!"} onClose={() => setTier(null)}>
       <div className="promo-body">
         <div className="promo-tier">
           {TIER_EMOJI[tier.group]} {tier.label}
         </div>
-        <p>Artık {tier.label} kümesindesin. Rakipler daha güçlü, ödüller daha büyük — böyle devam!</p>
+        {baron ? (
+          <p>Ligin zirvesindesin. Adın artık tüm sıralamalarda altın rengiyle ve taçla görünecek.</p>
+        ) : (
+          <p>
+            Artık {tier.label} kümesindesin. Baron olmana {baronRoad(trophies ?? tier.min).left.toLocaleString("tr-TR")} kupa
+            kaldı, böyle devam!
+          </p>
+        )}
         {SHOW_COFFEE && (
           <>
             <p className="promo-note">Oyunu beğendiysen geliştiriciye bir kahve ısmarlayarak destek olabilirsin.</p>

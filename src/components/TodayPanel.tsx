@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { baronRoad } from "../game/baron";
 import { useGame } from "../game/state";
 import { todayItems, type TodayItem } from "../game/today";
 import { sfx } from "../game/sound";
@@ -16,10 +17,11 @@ function initialOpen(): boolean {
 }
 
 /** Şehrin üstünde açılır-kapanır "Bugün" listesi */
-export function TodayPanel({ onOpen }: { onOpen: (i: TodayItem) => void }) {
+export function TodayPanel({ onOpen, trophies }: { onOpen: (i: TodayItem) => void; trophies: number | null }) {
   const { state } = useGame();
   const [open, setOpen] = useState(initialOpen);
   const items = todayItems(state);
+  const road = trophies === null ? null : baronRoad(trophies);
   const urgent = items.filter((i) => i.level === "acil").length;
   const jobs = items.filter((i) => i.key !== "oneri").length;
 
@@ -54,6 +56,23 @@ export function TodayPanel({ onOpen }: { onOpen: (i: TodayItem) => void }) {
               </button>
             </li>
           ))}
+          {road && (
+            <li>
+              <button
+                className="today-item baron"
+                onClick={() => onOpen({ key: "baron", level: "firsat", icon: "👑", text: "", panel: "lig", tab: "duels" })}
+              >
+                <span aria-hidden>👑</span>
+                <span className="t">
+                  {road.baron ? "Baronsun, tahtını koru" : `Baron olmana ${road.left.toLocaleString("tr-TR")} kupa`}
+                  <span className="today-road" aria-hidden>
+                    <span style={{ width: `${road.pct}%` }} />
+                  </span>
+                </span>
+                <span aria-hidden>›</span>
+              </button>
+            </li>
+          )}
         </ul>
       )}
     </section>

@@ -23,7 +23,7 @@ export function NewGame() {
   return (
     <div className="newgame">
       <Logo size={92} />
-      <h1>GALERİ HAYATI SİMÜLATÖRÜ</h1>
+      <h1>OTO BARON</h1>
       <p className="tagline">
         Türkiye'nin 81 ilinde araba al, tamir et, parlat... ve kârına sat!
       </p>

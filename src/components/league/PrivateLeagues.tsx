@@ -30,7 +30,7 @@ async function share(league: LeagueSummary): Promise<string> {
   const url = inviteUrl(league.code) ?? undefined;
   try {
     if (navigator.share) {
-      await navigator.share({ title: "Galeri Hayatı Simülatörü ligi", text, url });
+      await navigator.share({ title: "Oto Baron ligi", text, url });
       return "";
     }
   } catch {
@@ -115,10 +115,10 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
             </thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.userId} className={(r.userId === me ? "league-row-me " : "") + (r.relegation ? "relegation-row" : "")}>
+                <tr key={r.userId} className={(r.userId === me ? "league-row-me " : "") + (r.relegation ? "relegation-row " : "") + (tierOf(r.trophies).group === "Baron" ? "baron-row" : "")}>
                   <td>{i + 1}.</td>
                   <td>
-                    {r.isOwner ? "👑 " : ""}
+                    {r.isOwner && <span title="Lig sahibi">🔑 </span>}
                     {r.username}
                     {r.userId === me ? " (SİZ)" : ""}
                     {r.flagged && <span style={{ color: "var(--red)" }}> ⚠️ denetimde</span>}
@@ -128,7 +128,7 @@ function LeagueDetail({ league, onBack, onChanged }: { league: LeagueSummary; on
                   <td className="hide-narrow">{r.totalBadges}</td>
                   <td style={{ color: r.weekProfit >= 0 ? "var(--green)" : "var(--red)" }}>{fmtMoney(r.weekProfit)}</td>
                   <td>{r.lastWeekBadges}</td>
-                  <td>{tierOf(r.trophies).short}</td>
+                  <td>{tierOf(r.trophies).group === "Baron" ? "👑 Baron" : tierOf(r.trophies).short}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {r.userId !== me && (
                       <button className="small" onClick={() => act(challengeFriend(r.userId), `${r.username} ile dostluk kapışması başladı (24 saat).`)}>

@@ -1,4 +1,4 @@
-package com.duran.galerisimulator;
+package com.otobaron.app;
 
 import com.getcapacitor.BridgeActivity;
 

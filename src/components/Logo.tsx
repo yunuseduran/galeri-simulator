@@ -1,5 +1,5 @@
 /**
- * Galeri Hayatı Simülatörü logosu: çatılı galeri, tabela ve vitrindeki araba.
+ * Oto Baron logosu: çatılı galeri, tabela ve vitrindeki araba.
  * Aynı çizim android/app/src/main/res/drawable/ic_logo_fg.xml ve
  * scripts/make-icons.py içinde de var; birini değiştirirsen ötekileri de güncelle.
  */
@@ -35,7 +35,7 @@ export function Logo({
       height={size}
       className={`logo${animated ? " logo-anim" : ""}${className ? " " + className : ""}`}
       role="img"
-      aria-label="Galeri Hayatı Simülatörü logosu"
+      aria-label="Oto Baron logosu"
     >
       {badge && <rect x="2" y="2" width="116" height="116" rx="26" fill={LOGO.navy} />}
       {/* çatı */}
@@ -55,7 +55,7 @@ export function Logo({
         fontFamily="'Segoe UI', Roboto, Arial, sans-serif"
         fill={LOGO.navy}
       >
-        GALERİ
+        BARON
       </text>
       {/* araba */}
       <g className="logo-car">

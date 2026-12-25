@@ -15,7 +15,7 @@ assert(t0.label === "Amatör 1" && t0.short === "A1" && t0.next === 300 && t0.mi
 assert(tierOf(299).short === "A1" && tierOf(300).short === "A2" && tierOf(899).short === "A3", "Amatör sınırları");
 assert(tierOf(900).label === "Usta 1" && tierOf(1800).label === "Profesyonel 1" && tierOf(2699).short === "P3", "Usta ve Profesyonel");
 const e = tierOf(2700);
-assert(e.label === "Efsane" && e.short === "E" && e.next === null && e.step === null, "2700+: Efsane, üstü yok");
+assert(e.label === "Efsane" && e.short === "E" && e.next === 3000 && e.step === null, "2700+: Efsane, üstü Baron");
 assert(tierOf(-5).short === "A1", "eksi puan Amatör 1 sayılır");
 
 assert(isInviteCode("ABC234") && !isInviteCode("ABC123") && !isInviteCode("ABC23O") && !isInviteCode("abc234") && !isInviteCode("ABCD1"), "davet kodu biçimi");
@@ -23,6 +23,7 @@ assert(codeFromUrl("https://galerisim.vercel.app/davet/abc234") === "ABC234", "l
 assert(codeFromUrl("https://galerisim.vercel.app/baska/ABC234") === null && codeFromUrl("çöp") === null, "başka adres kod vermez");
 assert(codeFromUrl("galerisim://davet/XYZ789?x=1") === "XYZ789", "sorgu parametresi kodu bozmaz");
 const text = inviteText("Kanka Ligi", "ABC234");
+assert(text.includes("Oto Baron"), "davet metninde oyunun yeni adı");
 assert(text.includes("Kanka Ligi") && text.includes("ABC234"), "davet metni lig adını ve kodu içerir");
 
 const fri = weekEndsAt(new Date("2026-12-04T12:00:00Z"));

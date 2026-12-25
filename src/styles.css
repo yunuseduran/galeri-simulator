@@ -2929,3 +2929,67 @@ table.city-table th {
 .news-panel .news-head {
   min-height: 44px;
 }
+
+/* ---- Baron yolu ---- */
+.baron-road {
+  margin-bottom: 14px;
+  border-color: #b8860b;
+}
+.baron-road h3 {
+  margin: 0;
+  color: #ffd700;
+}
+.baron-track {
+  height: 10px;
+  margin: 10px 0 6px;
+  border-radius: 99px;
+  background: rgba(255, 215, 0, 0.14);
+  overflow: hidden;
+}
+.baron-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: #ffd700;
+}
+.baron-stops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.baron-stops small {
+  margin-left: 4px;
+}
+.baron-stops .done {
+  color: var(--text);
+}
+.baron-stops .here {
+  color: #ffd700;
+  font-weight: 800;
+}
+.baron-row td {
+  background: rgba(255, 215, 0, 0.1);
+  color: #ffd700;
+  font-weight: 700;
+}
+.today-item.baron {
+  color: #ffd700;
+}
+.today-road {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: rgba(255, 215, 0, 0.18);
+  overflow: hidden;
+}
+.today-road > span {
+  display: block;
+  height: 100%;
+  background: #ffd700;
+}

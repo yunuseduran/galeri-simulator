@@ -1,4 +1,4 @@
-"""Galeri Hayatı logosundan PNG simgeleri üretir (eski Android sürümleri ve mağaza için).
+"""Oto Baron logosundan PNG simgeleri üretir (eski Android sürümleri ve mağaza için).
 
 Çizim src/components/Logo.tsx ile aynıdır (120'lik tuval). Çalıştırma:
     python scripts/make-icons.py
@@ -58,7 +58,7 @@ def render(size: int, shape: str) -> Image.Image:
     d.rounded_rectangle(box(20, 47, 80, 47), radius=3 * k, fill=PANEL, outline=AMBER, width=round(3 * k))
     d.rounded_rectangle(box(31, 33, 58, 15), radius=3.5 * k, fill=LIGHT)
     font = ImageFont.truetype(FONT, round(10.5 * k))
-    d.text((60 * k, 40.6 * k), "GALERİ", font=font, fill=NAVY, anchor="mm")
+    d.text((60 * k, 40.6 * k), "BARON", font=font, fill=NAVY, anchor="mm")
     d.polygon(P(car_body()), fill=AMBER)
     d.polygon(P([(52, 70.5), (56.5, 66), (68.5, 66), (73.5, 70.5)]), fill=NAVY)
     d.rounded_rectangle(box(84, 75, 5, 3.2), radius=1.2 * k, fill="#ffffff")

@@ -23,6 +23,7 @@ import { FxLayer } from "./components/Fx";
 import { PromotionModal } from "./components/league/Promotion";
 import { startDuelWatcher, useMyTrophies } from "./game/compete";
 import { tierOf } from "./game/tiers";
+import { onReminderTap, syncReminders } from "./game/notify";
 import { peekPendingInvite, takePendingInvite } from "./game/pendingInvite";
 import { TodayPanel } from "./components/TodayPanel";
 import { JoinInvite } from "./components/JoinInvite";
@@ -97,6 +98,22 @@ export default function App() {
     check();
     window.addEventListener("galeri-invite", check);
     return () => window.removeEventListener("galeri-invite", check);
+  }, [user, state.started]);
+
+  // Baron yolu hatırlatmaları: ilk gün izin sorulmaz; oyuna her dönüşte ileri alınır
+  const remind = !!user && state.started && state.day >= 2;
+  useEffect(() => {
+    if (!remind) return;
+    const sync = () => {
+      if (document.visibilityState === "visible") void syncReminders(trophies);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [remind, trophies]);
+  useEffect(() => {
+    if (!user || !state.started) return;
+    return onReminderTap(() => openRef.current("lig"));
   }, [user, state.started]);
 
   // kapışma sonuçları arka planda izlenir ve bildirilir
@@ -281,7 +298,7 @@ export default function App() {
       emoji: "🏆",
       label: "Lig",
       badge: trophies === null ? undefined : tierOf(trophies).short,
-      badgeBg: trophies !== null && trophies >= 1800 ? "#b8860b" : "var(--blue)",
+      badgeBg: trophies !== null && trophies >= 1800 ? "#8a6508" : "var(--blue)",
     },
     { key: "kariyer", emoji: "🎖️", label: "Kariyer", badge: `Lv${state.level}`, badgeBg: "var(--green)" },
     { key: "defter", emoji: "📜", label: "Defter" },
@@ -348,6 +365,7 @@ export default function App() {
 
       {tour === null && !panel && !flying && (
         <TodayPanel
+          trophies={trophies}
           onOpen={(i) => {
             sfx.click();
             openPanel(i.panel!, undefined, i.tab);
@@ -377,7 +395,7 @@ export default function App() {
               {panel === "avukat" && <Lawyer />}
               {panel === "borsa" && <Exchange initialTab={panelTab} />}
               {panel === "ihracat" && <ExportOffice />}
-              {panel === "lig" && <League />}
+              {panel === "lig" && <League initialTab={panelTab} />}
               {panel === "kariyer" && <Career />}
               {panel === "defter" && <Ledger />}
             </div>

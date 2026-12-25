@@ -1,4 +1,4 @@
-# 🚗 Galeri Simülatörü
+# 🚗 Oto Baron
 
 Türkiye temalı ikinci el araba galerisi simülasyonu. Tarayıcıda çalışır, ilerleme otomatik kaydedilir.
 

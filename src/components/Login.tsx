@@ -31,7 +31,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
   return (
     <div className="newgame">
       <Logo size={92} />
-      <h1>GALERİ HAYATI SİMÜLATÖRÜ</h1>
+      <h1>OTO BARON</h1>
       <p className="tagline">
         Hesabınla giriş yap, kaldığın yerden devam et ve diğer oyuncularla yarış!
       </p>
