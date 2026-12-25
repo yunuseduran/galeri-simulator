@@ -34,8 +34,8 @@ Oyundaki para, yatırım ve borsa tamamen sanaldır; gerçek para kazandırmaz.
 ## Form cevapları
 - Tür: Oyun, Simülasyon. Ücretsiz. Reklam yok. Uygulama içi satın alma yok.
 - Hedef yaş: 13 ve üstü (çocuklara yönelik değil).
-- Gizlilik politikası: `<site adresi>/gizlilik.html`
-- Hesap silme adresi: `<site adresi>/hesap-silme.html`
+- Gizlilik politikası: `https://otobaron.site/gizlilik.html`
+- Hesap silme adresi: `https://otobaron.site/hesap-silme.html`
 - Uygulama erişimi: giriş gerekir. İnceleyen kişi için oyunda bir deneme hesabı aç ve bilgilerini forma yaz.
 - Veri güvenliği: kullanıcı kimliği (kullanıcı adı) ve uygulama etkinliği (oyun ilerlemesi, lig sonuçları) toplanır.
   Amaç: uygulama işlevi ve hesap yönetimi. Aktarımda şifrelenir, kullanıcı silebilir, reklam için paylaşılmaz.

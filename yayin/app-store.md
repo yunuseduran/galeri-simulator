@@ -69,7 +69,7 @@ Oyundaki para, yatırım ve borsa tamamen sanaldır; gerçek para kazandırmaz.
 
 ## Form cevapları
 - Kategori: Games → Simulation (ikinci: Strategy). Ücretsiz. Uygulama içi satın alma yok.
-- Privacy Policy URL: `https://oto-baron.vercel.app/gizlilik.html`
+- Privacy Policy URL: `https://otobaron.site/gizlilik.html`
 - Support URL: iletişim bilgisi bulunan bir sayfa olmalı. Destek için kullanılacak e-posta belli olunca siteye bir destek sayfası eklenir.
 - App Privacy: **User ID** (kullanıcı adı) ve **Gameplay Content** (ilerleme, lig sonuçları). İkisi de: amaç App Functionality, kimliğe bağlı: evet, izleme (tracking): hayır.
 - Yaş anketi: oyuna göre doldur. Şiddet ve gerçek parayla kumar yok; oyuncular birbirinin kullanıcı ve lig adını görür, mesajlaşma yok.

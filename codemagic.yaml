@@ -12,7 +12,7 @@ workflows:
         - otobaron # VITE_SUPABASE_URL ve VITE_SUPABASE_ANON_KEY
       vars:
         VITE_STORE_BUILD: "1" # kahve bağışı mağaza sürümünde kapalı
-        VITE_INVITE_ORIGIN: https://oto-baron.vercel.app
+        VITE_INVITE_ORIGIN: https://otobaron.site
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.otobaron.app
