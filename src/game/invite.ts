@@ -16,6 +16,9 @@ export function codeFromUrl(url: string): string | null {
 
 const ORIGIN = (import.meta.env?.VITE_INVITE_ORIGIN as string | undefined)?.replace(/\/$/, "") || null;
 
+/** Sitedeki gizlilik sayfası; uygulamanın içinde de tarayıcıda açılır */
+export const PRIVACY_URL = `${ORIGIN ?? ""}/gizlilik.html`;
+
 /** Site yayında değilse null: yalnız kod paylaşılır */
 export function inviteUrl(code: string): string | null {
   return ORIGIN ? `${ORIGIN}/davet/${code}` : null;

@@ -36,3 +36,9 @@ npm-debug.log*
 
 # Generated test bundles
 scripts/.test-*.cjs
+
+# Magaza imzasi ve paketi
+android/keystore.properties
+*.jks
+*.keystore
+yayin/*.aab

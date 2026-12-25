@@ -8,6 +8,7 @@ import { deleteAccount } from "../game/cloud";
 import { canNotify, remindersOn, setReminders } from "../game/notify";
 import { useMyTrophies } from "../game/compete";
 import { Modal } from "./ui";
+import { PRIVACY_URL } from "../game/invite";
 import { CAR_PHOTOS } from "../data/carPhotos";
 
 export const APP_VERSION = "1.0";
@@ -145,6 +146,9 @@ export function Settings({ onClose }: { onClose: () => void }) {
 
       <button style={{ marginTop: 12 }} onClick={() => setCredits(true)}>
         📷 Görsel kaynakları
+      </button>
+      <button style={{ marginTop: 12, marginLeft: 8 }} onClick={() => window.open(PRIVACY_URL, "_blank", "noopener,noreferrer")}>
+        🔒 Gizlilik politikası
       </button>
       {credits && <PhotoCredits onClose={() => setCredits(false)} />}
 

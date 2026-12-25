@@ -25,6 +25,7 @@ import { startDuelWatcher, useMyTrophies } from "./game/compete";
 import { tierOf } from "./game/tiers";
 import { onReminderTap, syncReminders } from "./game/notify";
 import { peekPendingInvite, takePendingInvite } from "./game/pendingInvite";
+import { DailyCoffee } from "./components/DailyCoffee";
 import { TodayPanel } from "./components/TodayPanel";
 import { JoinInvite } from "./components/JoinInvite";
 import { bazaarBlock } from "./game/bazaar";
@@ -418,6 +419,7 @@ export default function App() {
 
       <FxLayer />
       <PromotionModal trophies={trophies} />
+      <DailyCoffee gameDay={state.day} idle={tour === null && !panel && !flying && !invite} />
     </div>
   );
 }

@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
 
+// Mağaza imzası: android/keystore.properties (depoya girmez). OTO_KEYSTORE_PROPS ile başka dosya gösterilebilir.
+def storeProps = new Properties()
+def storePropsFile = file(System.getenv("OTO_KEYSTORE_PROPS") ?: rootProject.file("keystore.properties"))
+if (storePropsFile.exists()) storePropsFile.withInputStream { storeProps.load(it) }
+
 android {
     namespace = "com.otobaron.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -26,8 +31,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (storeProps["storeFile"]) {
+            release {
+                storeFile file(storeProps["storeFile"])
+                storePassword storeProps["storePassword"]
+                keyAlias storeProps["keyAlias"]
+                keyPassword storeProps["keyPassword"]
+            }
+        }
+    }
     buildTypes {
         release {
+            if (storeProps["storeFile"]) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
