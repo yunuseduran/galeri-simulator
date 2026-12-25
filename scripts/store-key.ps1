@@ -23,7 +23,8 @@ $code = $LASTEXITCODE
 Remove-Item Env:OTO_KEY_PASS
 if ($code -ne 0) { Write-Host "Anahtar oluşturulamadı."; exit 1 }
 
-$lines = "storeFile=" + $key.Replace("\", "/"), "storePassword=$pass", "keyAlias=upload", "keyPassword=$pass"
+$keyPath = $key.Replace("\", "/")
+$lines = @("storeFile=$keyPath", "storePassword=$pass", "keyAlias=upload", "keyPassword=$pass")
 [IO.File]::WriteAllLines($props, [string[]]$lines)
 Write-Host ""
 Write-Host "Tamam. Bu iki dosyayı ve şifreyi güvenli bir yere de yedekle:"
